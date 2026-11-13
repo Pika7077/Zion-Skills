@@ -40,7 +40,25 @@ zion-qa              投喂前检查与生成后验收
 
 ## 三、一键安装或更新
 
-同一条命令安装或更新四个 Zion 技能。每次从 GitHub 下载当前 `main`，补齐缺失的技能，备份旧版并替换有变化的目录。需要 Python 3.8+ 和 GitHub 下载访问权限，无需预先克隆仓库或安装 Git。Windows 命令也会尝试使用 WorkBuddy 自带的 Python。
+### 直接发给 Agent
+
+把下面整段复制到目标电脑的 Codex 或 WorkBuddy 对话框。ChatGPT 网页中也可发送，由 Agent 使用个人技能库的安装流程。首次安装和以后更新使用同一段指令。
+
+```text
+请直接帮我安装或更新最新版 Zion Skills。请执行安装并验证结果。
+来源：https://github.com/Pika7077/Zion-Skills 的 main 分支。
+安装全部四个技能：zion-script、zion-assets、zion-storyboard、zion-qa。
+
+1. 识别当前宿主（Codex、WorkBuddy 或 ChatGPT 网页）和它实际使用的用户级技能安装入口。先检查已安装版本。
+2. 从上面的仓库获取最新源码。优先下载 https://codeload.github.com/Pika7077/Zion-Skills/zip/main 并在临时目录解压；直连受限时，用可用的 GitHub 工具读取同一提交的四个完整技能目录。若需运行安装器，一并获取同一提交的 .workbuddy/tools/install_skills.py 和 sync_skills.py，并保留仓库目录结构。
+3. 本地 Codex 或 WorkBuddy 优先运行仓库的 .workbuddy/tools/install_skills.py，按宿主传入 --target codex 或 --target workbuddy。它会补齐缺失技能、备份并更新旧版，已一致的副本直接保留。ChatGPT 网页使用个人技能库的安装或更新流程。更新时复用同名条目，避免重复安装。
+4. 逐一核对四个技能的 SKILL.md 和随附文件是否与源目录一致。告诉我实际安装位置、哪些已安装或更新、哪些原本已是最新版。若受网络或权限限制，说明具体卡在哪一步，以及我需要做什么。
+```
+
+<details>
+<summary>终端备用方式</summary>
+
+同一段命令安装或更新四个 Zion 技能。终端方式需要 Python 3.8+ 和 GitHub 下载访问权限，无需预先克隆仓库或安装 Git。Windows 命令也会尝试使用 WorkBuddy 自带的 Python。
 
 ### Windows PowerShell
 
@@ -90,6 +108,8 @@ zion-qa              投喂前检查与生成后验收
 )
 ```
 
+</details>
+
 ### 安装位置与验证
 
 - Codex 写入 `~/.agents/skills/`。如果四个 Zion 目录曾安装在 `~/.codex/skills/` 或自定义 `$CODEX_HOME/skills/`，安装器会备份并迁移这些旧副本，避免同名技能重复出现。
@@ -107,7 +127,7 @@ python .workbuddy/tools/sync_skills.py --target codex --dry
 python .workbuddy/tools/sync_skills.py --target codex
 ```
 
-维护同步仅处理目标目录中已存在的技能。源入口或本地引用无效时会停止。同步后再次运行 `--dry`，应显示 `added=0 updated=0 removed=0`，并确认没有目标目录被跳过。首次安装、跨电脑安装和日常更新使用上面的一键命令。
+维护同步仅处理目标目录中已存在的技能。源入口或本地引用无效时会停止。同步后再次运行 `--dry`，应显示 `added=0 updated=0 removed=0`，并确认没有目标目录被跳过。首次安装、跨电脑安装和日常更新可将上面的一键指令发给 Agent。
 
 ## 四、目录与文档
 
