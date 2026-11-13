@@ -38,72 +38,76 @@ zion-qa              投喂前检查与生成后验收
 
 简单项目可以跳过粗分镜回路；只做文字剧本时不必进入资产或分镜阶段。
 
-## 三、安装与同步
+## 三、一键安装或更新
 
-安装、更新、目标目录和验证步骤统一在本节维护。四个技能可一起安装，也可单独取用；始终复制完整技能目录。
+同一条命令安装或更新四个 Zion 技能。每次从 GitHub 下载当前 `main`，补齐缺失的技能，备份旧版并替换有变化的目录。需要 Python 3.8+ 和 GitHub 下载访问权限，无需预先克隆仓库或安装 Git。Windows 命令也会尝试使用 WorkBuddy 自带的 Python。
 
-### 3.1 交给 agent 安装
+### Windows PowerShell
 
-把下面的提示词发给使用者的 agent：
-
-```text
-请安装 Zion 技能家族：zion-script、zion-assets、zion-storyboard、zion-qa。
-仓库：https://github.com/Pika7077/Zion-Skills
-
-先检查当前环境、实际技能目录和已有安装。若这是开发工作区（有
-.workbuddy/tools/ 和 CHANGELOG.md），不要用下载副本覆盖本地源文件。
-已安装且与源一致时只验证；有差异时先备份，再更新安装副本。
-
-取包到临时目录，任选一种：
-  curl -fL -o zion.zip https://github.com/Pika7077/Zion-Skills/archive/refs/heads/main.zip
-  git clone --depth 1 https://github.com/Pika7077/Zion-Skills.git
-归档下载后检查是否为有效 ZIP；失败则用 git，不反复下载同一错误页面。
-
-确认当前工具实际扫描的技能目录，再复制所需技能的完整目录。
-更新时替换整个技能目录，清理源中已删除的旧文件；保留备份，勿清理其他技能。
-验证 SKILL.md、文件集合与内容均与源一致。若能运行 Python，再运行所装
-技能的自动回归。汇报验证结果、commit SHA（归档则报下载时间）与生效方式。
-```
-
-### 3.1.1 目标目录
-
-| 环境 | 本仓库使用的目录 |
-|---|---|
-| Codex | `~/.codex/skills/` |
-| WorkBuddy | `~/.workbuddy/skills/` |
-| 其他 agent | 以该工具的实际配置或官方文档为准，不猜测兼容目录 |
-
-Windows 下 `~` 对应用户目录。技能采用 `SKILL.md` 格式，但发现目录与刷新方式由各工具决定。
-
-### 3.2 手工安装与更新
-
-按上面的命令取包后，把所需目录复制到目标，例如：
+把整段粘贴到 PowerShell 执行。默认安装到 Codex；用于 WorkBuddy 时，把 `$target = 'codex'` 改为 `$target = 'workbuddy'`。
 
 ```powershell
-Copy-Item -Recurse zion-script,zion-assets,zion-storyboard,zion-qa "$env:USERPROFILE\.workbuddy\skills\"
+& {
+    $ErrorActionPreference = 'Stop'
+    $target = 'codex'
+    $temp = Join-Path ([IO.Path]::GetTempPath()) ('zion-' + [guid]::NewGuid().ToString('N'))
+    New-Item -ItemType Directory -Path $temp | Out-Null
+    try {
+        $archive = Join-Path $temp 'zion.zip'
+        Invoke-WebRequest -UseBasicParsing -TimeoutSec 90 -Uri 'https://codeload.github.com/Pika7077/Zion-Skills/zip/main' -OutFile $archive
+        Expand-Archive -LiteralPath $archive -DestinationPath $temp
+        $installer = Join-Path $temp 'Zion-Skills-main/.workbuddy/tools/install_skills.py'
+        $bundled = Join-Path $env:LOCALAPPDATA 'Programs/WorkBuddy/resources/vendor/python/python.exe'
+        foreach ($candidate in @('py', $bundled, 'python')) {
+            if (-not (Get-Command $candidate -ErrorAction SilentlyContinue)) { continue }
+            $pythonArgs = @()
+            if ($candidate -eq 'py') { $pythonArgs = @('-3') }
+            & $candidate @pythonArgs -c 'import sys; sys.exit(sys.version_info < (3, 8))'
+            if ($LASTEXITCODE -ne 0) { continue }
+            & $candidate @pythonArgs -B $installer --target $target
+            if ($LASTEXITCODE -ne 0) { throw "Zion installer exited with code $LASTEXITCODE." }
+            return
+        }
+        throw 'Python 3.8 or later is required.'
+    } finally {
+        Remove-Item -LiteralPath $temp -Recurse -Force
+    }
+}
 ```
 
-首次安装先确保目标父目录存在。更新前备份旧技能，然后替换完整目录；仅把新文件覆盖进去会留下已删除的旧参考档。不要只复制 `SKILL.md`。
+### macOS / Linux
 
-`curl -L` 用于跟随归档地址的跳转；拿到 HTML 时先检查跳转和响应，不据此推断仓库是否公开。包大小、文件数随版本变化，验证以本次下载的源为准。
-
-### 3.3 维护者同步与验证
-
-在开发工作区修改源文件，按 [AGENTS.md](AGENTS.md) 校验后同步**已有**安装目录。未知参数、缺失参数、源技能缺少有效入口或本地引用文件时会停止，不执行镜像：
+把整段粘贴到终端执行。用于 WorkBuddy 时，把 `--target codex` 改为 `--target workbuddy`。
 
 ```bash
-python .workbuddy/tools/sync_skills.py --target codex
-python .workbuddy/tools/sync_skills.py --target codex --dry
+(
+  set -eu
+  temp="$(mktemp -d)"
+  trap 'rm -rf -- "$temp"' EXIT
+  curl -fsSL --connect-timeout 15 --max-time 90 --retry 2 --retry-max-time 120 -o "$temp/zion.zip" https://codeload.github.com/Pika7077/Zion-Skills/zip/main
+  python3 -m zipfile -e "$temp/zion.zip" "$temp"
+  python3 -B "$temp/Zion-Skills-main/.workbuddy/tools/install_skills.py" --target codex
+)
 ```
 
-WorkBuddy 把目标换为 `workbuddy`；脚本只支持这两个目标，目标不存在时会跳过，首次安装用上面的目录复制。镜像会补齐、覆盖并删除源中已移除的文件；包括本机生成的 `_user_meta.json`，客户端会重新生成自己的元数据。
+### 安装位置与验证
 
-验证：
+- Codex 写入 `~/.agents/skills/`。如果四个 Zion 目录曾安装在 `~/.codex/skills/` 或自定义 `$CODEX_HOME/skills/`，安装器会备份并迁移这些旧副本，避免同名技能重复出现。
+- WorkBuddy 写入 `~/.workbuddy/skills/`。更新前的备份保存在对应 `skills/` 旁的 `zion-backups/`。安装器会打印备份路径。
+- 成功后检查输出中的四个技能名称。在 Codex 中可搜索 `$zion-script`，在 WorkBuddy 中可按技能名查找。相同版本重复运行会报告已是最新版。
+- 这些命令针对运行终端的那台电脑。ChatGPT 网页的个人技能库有独立安装入口。
+- 已经下载并解压 [GitHub 源码包](https://github.com/Pika7077/Zion-Skills/archive/refs/heads/main.zip) 时，可以在仓库根目录运行 `python .workbuddy/tools/install_skills.py --target codex`（macOS / Linux 用 `python3`）。需要只安装其中一个技能时，可以手动复制对应的完整技能目录。
 
-1. 四个（或选装的）技能入口存在；逐文件比较内容与文件集合，排除 Python 缓存和客户端生成的元数据。
-2. 同步后的 `--dry` 应为 `added=0 updated=0 removed=0`；在安装副本运行对应自动回归。
-3. 检查入口文本为 UTF-8、无 BOM、LF。Windows 终端乱码先检查终端编码，不直接判定文件损坏。
-4. 记录源 commit SHA 或归档下载时间。仓库更新后还需更新安装副本；客户端未发现新技能时按其要求刷新或重新打开。
+### 维护者同步与验证
+
+在开发工作区修改源文件后，按 [AGENTS.md](AGENTS.md) 校验并同步已有的安装副本：
+
+```bash
+python .workbuddy/tools/sync_skills.py --target codex --dry
+python .workbuddy/tools/sync_skills.py --target codex
+```
+
+维护同步仅处理目标目录中已存在的技能。源入口或本地引用无效时会停止。同步后再次运行 `--dry`，应显示 `added=0 updated=0 removed=0`，并确认没有目标目录被跳过。首次安装、跨电脑安装和日常更新使用上面的一键命令。
 
 ## 四、目录与文档
 

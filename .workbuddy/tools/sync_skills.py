@@ -2,14 +2,14 @@
 
 用法：
     python .workbuddy/tools/sync_skills.py                      # 同步两处安装目录
-    python .workbuddy/tools/sync_skills.py --target codex       # 只同步 ~/.codex/skills
+    python .workbuddy/tools/sync_skills.py --target codex       # 只同步 ~/.agents/skills
     python .workbuddy/tools/sync_skills.py --target workbuddy   # 只同步 ~/.workbuddy/skills
     python .workbuddy/tools/sync_skills.py --dry                # 只报告差异
 
 镜像规则：安装目录内的技能文件与工作区保持一致——缺失文件补齐，
 内容不同的覆盖，工作区已删除的文件一并移除。__pycache__ 与 .pyc 不参与同步。
 
-多会话协作时用 --target 只写自己那份：codex 写 ~/.codex/skills，
+多会话协作时用 --target 只写自己那份：codex 写 ~/.agents/skills，
 WorkBuddy 写 ~/.workbuddy/skills，避免两边同时写同一目录。
 先在工作区修改并跑完 skill_lint.py，再执行本脚本。
 未知参数或缺失参数立即退出；全部源技能及非空入口通过检查后才开始镜像。
@@ -26,7 +26,7 @@ from urllib.parse import unquote, urlsplit
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SKILLS = ["zion-assets", "zion-qa", "zion-script", "zion-storyboard"]
 TARGETS = {
-    "codex": os.path.join(os.path.expanduser("~"), ".codex", "skills"),
+    "codex": os.path.join(os.path.expanduser("~"), ".agents", "skills"),
     "workbuddy": os.path.join(os.path.expanduser("~"), ".workbuddy", "skills"),
 }
 

@@ -1,6 +1,6 @@
 # Zion 技能使用手册
 
-版本日期：2026-10-28
+版本日期：2026-11-13
 技能结构：剧本 + 资产 + 分镜 + 校验。
 
 ## 一、四个顶层 Skill
@@ -527,7 +527,7 @@ $zion-qa
 ## 十三、维护与安装入口
 
 - 修改、并发、校验与提交条件：[AGENTS.md](AGENTS.md)。
-- 安装、更新、目标目录和验证：[README.md](README.md) 第三节。
+- 安装、更新、目标目录和验证：[README.md 的一键安装或更新](README.md#三一键安装或更新)。
 - 当前版本、规模与变更：[CHANGELOG.md](CHANGELOG.md)。
 - 历史决策与旧入口迁移：[归档索引](.workbuddy/archive/README.md)，仅回溯时读取。
 
