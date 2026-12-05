@@ -1,13 +1,14 @@
 # Zion 技能家族
 
-面向 AIGC 短片／短剧的四段式技能包：**剧本 → 资产 → 分镜 → 校验**。
+支持小说创作与修订、影视改编、资产设计、导演分镜和独立验收。
 
-四个技能可以一起安装使用，也可以各自单独取用。安装后可在 Codex 与 WorkBuddy 两类助手中调用。
+五个技能可以一起安装使用，也可以各自单独取用。安装后可在 Codex 与 WorkBuddy 两类助手中调用。
 
-## 一、四个技能
+## 一、五个技能
 
 | 技能 | 阶段 | 解决什么问题 | 主要交付 |
 |---|---|---|---|
+| [`zion-novel`](zion-novel/SKILL.md) | 小说 | 如何构思、续写和修订小说 | 大纲、分章、正文、剧情修改方案 |
 | [`zion-script`](zion-script/SKILL.md) | 剧本 | 故事发生什么 | 故事结构、场次式剧本、对白、人物动机与结局 |
 | [`zion-assets`](zion-assets/SKILL.md) | 资产 | 画面中有什么、长什么样、如何稳定复用 | 人物／场景／道具资产卡、稳定 ID、版本、参考图需求、图像提示词与登记 |
 | [`zion-storyboard`](zion-storyboard/SKILL.md) | 分镜 | 故事如何被拍出来 | 粗分镜、导演分镜、调度、镜头时间线、画幅适配、视频提示词 |
@@ -15,14 +16,17 @@
 
 快速判断：
 
-- 写故事、改对白、补动机 → `zion-script`
+- 写小说、改剧情、按样章续写 → `zion-novel`
+- 写剧本、改剧本对白、补戏 → `zion-script`
 - 做人物、场景、道具、服装变体或图像提示词 → `zion-assets`
 - 拆镜、设计运镜灯光转场、制作视频提示词 → `zion-storyboard`
-- 检查剧本、资产、分镜、提示词或生成结果 → `zion-qa`
+- 检查小说、剧本、资产、分镜、提示词或生成结果 → `zion-qa`
 
 ## 二、推荐流程
 
-四个技能是职责分类，不是只能单向执行的流水线。推荐走两轮资产流程：
+**小说**　用 `zion-novel` 构思和写作，需要独立审读时用 `zion-qa`。先按阅读顺序盲读，再查设定与跨章证据。采纳意见后回到小说技能修订，最后复验受影响的段落。只写小说时可以停在这里。
+
+**影视**　改编或原创剧本后，按制作需要安排资产和分镜。
 
 ```text
 zion-script          锁定故事事实、人物动机、场次、对白与结局
@@ -47,18 +51,18 @@ zion-qa              投喂前检查与生成后验收
 ```text
 请直接帮我安装或更新最新版 Zion Skills。请执行安装并验证结果。
 来源：https://github.com/Pika7077/Zion-Skills 的 main 分支。
-安装全部四个技能：zion-script、zion-assets、zion-storyboard、zion-qa。
+安装全部五个技能：zion-novel、zion-script、zion-assets、zion-storyboard、zion-qa。
 
 1. 识别当前宿主（Codex、WorkBuddy 或 ChatGPT 网页）和它实际使用的用户级技能安装入口。先检查已安装版本。
-2. 从上面的仓库获取最新源码。优先下载 https://codeload.github.com/Pika7077/Zion-Skills/zip/main 并在临时目录解压；直连受限时，用可用的 GitHub 工具读取同一提交的四个完整技能目录。若需运行安装器，一并获取同一提交的 .workbuddy/tools/install_skills.py 和 sync_skills.py，并保留仓库目录结构。
+2. 从上面的仓库获取最新源码。优先下载 https://codeload.github.com/Pika7077/Zion-Skills/zip/main 并在临时目录解压；直连受限时，用可用的 GitHub 工具读取同一提交的五个完整技能目录。若需运行安装器，一并获取同一提交的 .workbuddy/tools/install_skills.py 和 sync_skills.py，并保留仓库目录结构。
 3. 本地 Codex 或 WorkBuddy 优先运行仓库的 .workbuddy/tools/install_skills.py，按宿主传入 --target codex 或 --target workbuddy。它会补齐缺失技能、备份并更新旧版，已一致的副本直接保留。ChatGPT 网页使用个人技能库的安装或更新流程。更新时复用同名条目，避免重复安装。
-4. 逐一核对四个技能的 SKILL.md 和随附文件是否与源目录一致。告诉我实际安装位置、哪些已安装或更新、哪些原本已是最新版。若受网络或权限限制，说明具体卡在哪一步，以及我需要做什么。
+4. 逐一核对五个技能的 SKILL.md 和随附文件是否与源目录一致。告诉我实际安装位置、哪些已安装或更新、哪些原本已是最新版。若受网络或权限限制，说明具体卡在哪一步，以及我需要做什么。
 ```
 
 <details>
 <summary>终端备用方式</summary>
 
-同一段命令安装或更新四个 Zion 技能。终端方式需要 Python 3.8+ 和 GitHub 下载访问权限，无需预先克隆仓库或安装 Git。Windows 命令也会尝试使用 WorkBuddy 自带的 Python。
+同一段命令安装或更新五个 Zion 技能。终端方式需要 Python 3.8+ 和 GitHub 下载访问权限，无需预先克隆仓库或安装 Git。Windows 命令也会尝试使用 WorkBuddy 自带的 Python。
 
 ### Windows PowerShell
 
@@ -112,9 +116,9 @@ zion-qa              投喂前检查与生成后验收
 
 ### 安装位置与验证
 
-- Codex 写入 `~/.agents/skills/`。如果四个 Zion 目录曾安装在 `~/.codex/skills/` 或自定义 `$CODEX_HOME/skills/`，安装器会备份并迁移这些旧副本，避免同名技能重复出现。
+- Codex 写入 `~/.agents/skills/`。如果五个 Zion 目录曾安装在 `~/.codex/skills/` 或自定义 `$CODEX_HOME/skills/`，安装器会备份并迁移这些旧副本，避免同名技能重复出现。
 - WorkBuddy 写入 `~/.workbuddy/skills/`。更新前的备份保存在对应 `skills/` 旁的 `zion-backups/`。安装器会打印备份路径。
-- 成功后检查输出中的四个技能名称。在 Codex 中可搜索 `$zion-script`，在 WorkBuddy 中可按技能名查找。相同版本重复运行会报告已是最新版。
+- 成功后检查输出中的五个技能名称。在 Codex 中可搜索 `$zion-script`，在 WorkBuddy 中可按技能名查找。相同版本重复运行会报告已是最新版。
 - 这些命令针对运行终端的那台电脑。ChatGPT 网页的个人技能库有独立安装入口。
 - 已经下载并解压 [GitHub 源码包](https://github.com/Pika7077/Zion-Skills/archive/refs/heads/main.zip) 时，可以在仓库根目录运行 `python .workbuddy/tools/install_skills.py --target codex`（macOS / Linux 用 `python3`）。需要只安装其中一个技能时，可以手动复制对应的完整技能目录。
 
@@ -133,7 +137,7 @@ python .workbuddy/tools/sync_skills.py --target codex
 
 | 位置 | 内容与读取时机 |
 |---|---|
-| 四个 `zion-*/SKILL.md` | 技能入口；仅按当前任务加载相关参考档 |
+| 五个 `zion-*/SKILL.md` | 技能入口；仅按当前任务加载相关参考档 |
 | 各技能 `references/`、`scripts/`、`tests/` | 详细判据、工具和回归资料；目录随技能完整分发 |
 | [Zion技能使用手册.md](Zion技能使用手册.md) | 调用示例、任务路由与交付说明 |
 | [AGENTS.md](AGENTS.md) | 维护流程、并发规则与提交条件的唯一来源 |

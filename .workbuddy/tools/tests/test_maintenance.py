@@ -36,6 +36,16 @@ class Isolated(unittest.TestCase):
         return {str(p.relative_to(base)): p.read_bytes() for p in base.rglob('*') if p.is_file()}
 
 
+class SkillInventoryTests(unittest.TestCase):
+    def test_all_maintenance_tools_cover_published_skills(self):
+        root = TOOLS.parents[1]
+        published = {entry.parent.name for entry in root.glob("zion-*/SKILL.md")}
+        self.assertIn("zion-novel", published)
+        for tool in ("skill_guard", "skill_lint", "sync_skills"):
+            with self.subTest(tool=tool):
+                self.assertCountEqual(load(tool).SKILLS, published)
+
+
 class SyncTests(Isolated):
     def setUp(self):
         super().setUp()

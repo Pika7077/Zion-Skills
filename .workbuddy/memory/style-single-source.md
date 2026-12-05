@@ -8,6 +8,8 @@
 
 | 内容 | 唯一来源 |
 |---|---|
+| 小说叙述、视角、心理与文风 | `zion-novel/references/prose.md` |
+| 小说审读、跨章查证与复验 | `zion-qa/references/qa-novel.md` |
 | 画面内容设计：场次构建与切镜、与剧情有关的画面层次、**用空间与视角承载情绪（情绪→空间→视角的顺序、空间的物理事实三类、视角随心态走线、三层压力叠加、隐藏感替代表演）**、对白转场面调度、物理反馈 | `zion-storyboard/references/visual-storytelling.md` |
 | 题材美术（形制／材质／器物／色板／锁定项） | `zion-assets/references/19-genre-style-profiles.md` |
 | 资产跨镜一致性：身份与外观锁定、漂移治理、参考图分层 | `zion-assets/references/14-asset-consistency.md` |

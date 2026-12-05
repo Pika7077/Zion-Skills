@@ -1,11 +1,11 @@
 ---
 name: zion-script
-description: 创作、改编和细化 AIGC 短片或短剧剧本。适用于从题材、构思、一句话创意或已有正文发展故事、场次与对白；资产制作、导演分镜和验收分别使用 zion-assets、zion-storyboard、zion-qa。
+description: 创作、改编和细化 AIGC 短片或短剧剧本。适用于从题材、构思、一句话创意或已有正文发展故事、场次与对白；目标是小说正文或小说改法时用 zion-novel。资产制作、导演分镜和验收分别使用 zion-assets、zion-storyboard、zion-qa。
 ---
 
 # Zion Script：剧本创作
 
-负责“写故事与剧本”。产出深度跟随用户要求，不默认扩张为完整制作包。
+按目标体裁分工。小说改影视剧本用本技能，剧本转小说、续章和小说润色用 `zion-novel`。产出深度跟随用户要求，不默认扩张为完整制作包。
 
 ## Zion 家族统一规则
 

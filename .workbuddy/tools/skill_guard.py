@@ -27,7 +27,7 @@ from datetime import datetime, timedelta, timezone
 from functools import wraps
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SKILLS = ["zion-assets", "zion-qa", "zion-script", "zion-storyboard"]
+SKILLS = ["zion-assets", "zion-novel", "zion-qa", "zion-script", "zion-storyboard"]
 LOCK_DIR = os.path.join(ROOT, ".workbuddy", "locks")
 STATE_DIR = os.path.join(ROOT, ".workbuddy", "state")
 DEFAULT_TTL = 180

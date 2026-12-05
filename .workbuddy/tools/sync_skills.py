@@ -24,7 +24,7 @@ import sys
 from urllib.parse import unquote, urlsplit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SKILLS = ["zion-assets", "zion-qa", "zion-script", "zion-storyboard"]
+SKILLS = ["zion-assets", "zion-novel", "zion-qa", "zion-script", "zion-storyboard"]
 TARGETS = {
     "codex": os.path.join(os.path.expanduser("~"), ".agents", "skills"),
     "workbuddy": os.path.join(os.path.expanduser("~"), ".workbuddy", "skills"),

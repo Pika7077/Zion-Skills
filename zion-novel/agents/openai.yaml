@@ -1,0 +1,4 @@
+interface:
+  display_name: "Zion Novel · 小说创作"
+  short_description: "构思、续写与修订长短篇小说，沿用作者文风，处理跨章情节和人物变化"
+  default_prompt: "请用 $zion-novel 根据本次要求和已有稿件创作或修订小说，保留已确定的事实与叙述风格。"

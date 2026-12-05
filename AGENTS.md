@@ -8,7 +8,7 @@
 
 | 项 | 位置 |
 |---|---|
-| 技能源（唯一真相） | `zion-assets` / `zion-qa` / `zion-script` / `zion-storyboard` |
+| 技能源（唯一真相） | `zion-novel` / `zion-assets` / `zion-qa` / `zion-script` / `zion-storyboard` |
 | 维护工具 | `.workbuddy/tools/`：`skill_lint.py`、`skill_guard.py`、`sync_skills.py`、`install_skills.py` |
 | 归档 | `.workbuddy/archive/`；索引见该目录 `README.md`，按问题回溯 |
 | 手册 | `Zion技能使用手册.md` |
@@ -20,7 +20,7 @@
 
 ## Git 跟踪边界
 
-- 根目录 Git 仓库跟踪四个技能源、根级文档、`.workbuddy/tools/`、`.workbuddy/memory/` 与 `.workbuddy/archive/`。
+- 根目录 Git 仓库跟踪五个技能源、根级文档、`.workbuddy/tools/`、`.workbuddy/memory/` 与 `.workbuddy/archive/`。
 - `codex-skills/` 是独立的嵌套仓库，由父仓库忽略，不登记成 submodule，也不混入本仓库提交。
 - `.workbuddy/state/`、`.workbuddy/locks/`、Python 缓存、本地虚拟环境、密钥与临时文件不提交；具体规则见根目录 `.gitignore`。
 - 提交前执行本文件的收工校验；提交与推送按下文第 11 步的交付条件执行；未经用户明确要求，不合并或改写远端历史。
@@ -51,10 +51,10 @@
 ## 硬规则
 
 - **不写别人持有租约的技能**。确实需要抢占就 `--force`，并在当日日志记一笔。
-- 建议分工（非强制，只为少撞车）：codex 主写 `zion-script` 与 `zion-qa`，WorkBuddy 主写 `zion-assets` 与 `zion-storyboard`；跨到非主写技能时先看 `status`。
+- 建议分工（非强制，只为少撞车）：codex 主写 `zion-novel`、`zion-script` 与 `zion-qa`，WorkBuddy 主写 `zion-assets` 与 `zion-storyboard`；跨到非主写技能时先看 `status`。
 - 租约默认 180 分钟；过期视为失效，可被接管（会写进 `history`）。
 - `--owner` 是工具名，`--session` 是每个会话独立生成并在续租、释放时复用的 ID（可用 UUID）；不能让两个会话共用 ID。系统文件锁串行化租约的领取、续租与释放；`--force` 也不能绕过正在进行的更新。旧版无会话 ID 的租约不按工具名自动认领，需等待过期，或确认旧会话已结束后显式接管。损坏租约会阻止操作，先核对并修复，不当成空闲。
-- **跨技能改动逐个领租约**，不要一次抓四个；做完一个释放一个。
+- **跨技能改动逐个领租约**，不要一次领取全部；做完一个释放一个。
 - 工作区是唯一源，**安装目录只写不改**：codex → `~/.agents/skills`，WorkBuddy → `~/.workbuddy/skills`。用 `sync_skills.py --target` 只同步自己那份。
 - 删除文件先归档到 `.workbuddy/archive/`，再同步；不直接删安装目录里的文件。
 - 内容相同的文件只留一份；确为单独安装而有意双份的，登记到 `skill_lint.py` 的 `DECLARED_DUPES`。

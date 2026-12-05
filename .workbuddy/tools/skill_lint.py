@@ -22,7 +22,7 @@ import re
 import sys
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
-SKILLS = ["zion-assets", "zion-qa", "zion-script", "zion-storyboard"]
+SKILLS = ["zion-assets", "zion-novel", "zion-qa", "zion-script", "zion-storyboard"]
 EXEMPT = {"SKILL.md", "_user_meta.json"}
 
 # 允许出现在技能目录内的文件类型白名单。
@@ -153,6 +153,9 @@ def main():
     print("== ORPHAN ==")
     for f in files:
         base = os.path.basename(f)
+        # Codex discovers this interface entry by its fixed path, without a Markdown link.
+        if f in {os.path.join(skill, "agents", "openai.yaml") for skill in SKILLS}:
+            continue
         if base in EXEMPT or f in junk:
             continue
         stem = os.path.splitext(base)[0]

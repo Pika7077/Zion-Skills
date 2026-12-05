@@ -1,4 +1,4 @@
-"""Install or update all four Zion skills from this checkout (Python 3.8+)."""
+"""Install or update all Zion skills from this checkout (Python 3.8+)."""
 
 import argparse
 from contextlib import ExitStack, contextmanager
@@ -112,7 +112,7 @@ def install(target):
                     changes.setdefault(name, "Migrated")
 
         if not changes:
-            print(f"All four Zion skills are up to date in {primary}")
+            print(f"All Zion skills are up to date in {primary}")
             return
 
         # Stage on the destination filesystem. Store backups outside skill discovery.
