@@ -1,36 +1,56 @@
 # 图像引擎：选择与适配
 
-核验日期：2026-09-21。以下是提示词适配依据；真正提交前仍须核对当前工具或入口是否开放相应能力。
+2026-12-13 复查了 [OpenAI SDK 标识](https://github.com/openai/openai-python/blob/36545fd1769e316cf140b31551c54b6e4629743c/src/openai/types/image_model.py#L7-L26)与 [Wan 3.0 产品说明](https://github.com/AlibabaCloud-Official/Wan3.0/blob/4ff8ec7c43049d975f724feab26bdcbafb16d888/README.md)。以下是提示词适配依据；真正提交前仍须核对当前工具或入口是否开放相应能力。
 
 ## 选择与记录
 
-未指定图像引擎时使用项目默认 **GPT Image 2**，在 `meta.image_engine` 记录。**Midjourney 仅在用户主动提起时使用**。项目已确认的通道与参数优先；不擅自切换通道或升级模型。
+<!-- model-catalog -->
 
-图像与视频模型分别确认；视频规格由 `zion-storyboard` 的模型适配档管理。未收录模型可先提供内容草案，核验任务实际需要的能力后再说明适配范围。
+**图像默认 GPT Image 2.5**。只用于未指定模型的任务。
 
-## GPT Image 2
+| 图像模型 | 可选 ID | 核对重点 |
+|---|---|---|
+| [GPT Image 2.5](https://github.com/openai/openai-python/blob/36545fd1769e316cf140b31551c54b6e4629743c/src/openai/types/image_model.py#L11-L14) | `gpt-image-2.5-sunburst` / `gpt-image-2.5-flare` | Image2.5 指该系列。变体按实际入口记录，核对编辑、尺寸和透明输出。 |
+| GPT Image 2.6 | `gpt-image-2.6-sunburst` / `gpt-image-2.6-flare` | SDK 已列出标识，先试基准图再决定是否迁移。 |
+| Wan 3.0 图像 | 按入口 | 文生图或编辑单独核验，不能填视频 ID。 |
+| [Midjourney](https://www.midjourney.com/updates/version-9/) | 按入口 | 指定该模型且项目和用户都未定版本时选 V9。分别确认生图和编辑版本，核对参考参数与放大步骤。 |
 
-- 模型 ID：`gpt-image-2`，支持生成与编辑。身份、风格、构图等参考图需标明用途；编辑后的身份和细节仍须复核，不承诺完全锁定。[模型页](https://developers.openai.com/api/docs/models/gpt-image-2)
-- API 尺寸受边长、比例及总像素约束，并非任意“4K”尺寸都可用。需要精确交付时按实际尺寸查表；该模型的输入保真度始终为高，不添加 `input_fidelity` 参数。[生成指南](https://developers.openai.com/api/docs/guides/image-generation)
-- 透明背景处于预览支持阶段；使用 `background=transparent` 时输出需为 PNG 或 WebP。实际入口没有暴露该能力时，说明限制并安排后期处理，不自动换模型。[生成接口参考](https://developers.openai.com/api/reference/cli/resources/images/methods/generate)
+<!-- /model-catalog -->
 
-提示词按“用途 → 主体与结构 → 构图 → 光色 → 文字 → 必须保持或排除的内容”组织，需要的栏目才写。要渲染的文字用引号照录，说明位置与层级；生成后逐字验收，不以准确率宣传代替检查。
+按用户明确指定、项目已确认配置、表中默认值的顺序选择，在 `meta.image_engine` 记录名称和版本。已有项目的模型、变体和入口继续沿用，除非用户明确要求更换。只有指定 Midjourney 的任务才使用 MJ。
 
-编辑时明确“改什么、保留什么”，引用真实输入文件。先用适合预览的设置验证构图和身份，再按交付要求提高质量；不写固定延迟、单图价格或未经核验的参考图数量。
+图像与视频模型分别确认；视频规格由 `zion-storyboard` 的模型适配档管理。对未列入常用表的旧模型，保留原名、完整 ID 和入口，按原配置复核。缺少现行规格时先交内容草案，标明待核项。
+
+## GPT Image 2.5
+
+用户写 Image2.5、Image 2.5 或 GPT Image 2.5 时，统一在 `meta.image_engine` 记为 `GPT Image 2.5`。根据用户或项目已选的 Sunburst、Flare 或日期快照填写 `meta.image_profile.model_id`。只有系列名时先交付提示词，具体 ID 留空待核。不要将系列名拼成未经确认的 API 标识。
+
+先写用途、主体、构图和光色，再写参考图各自控制的特征。做编辑时标出允许变动的区域和需要保留的部位。画内文字用引号照录，并指定位置与层级。
+
+> 道具参考图，浅灰无缝背景。一只深蓝色棉布文件夹平放，正上方俯拍，完整露出四角和左侧装订线。沿用参考图的布纹、磨损和扣件，只将右上角白色标签改为“档案 07”。标签外保留原图。
+
+## GPT Image 2.5、2.6 与 Wan 3.0 的入口核对
+
+核对实际入口是否开放参考图、透明背景、编辑蒙版和所需尺寸。只验证了名称时交付内容草案，旧版 API 参数需要逐项复核。
+
+- 同一基准人物先验证正脸、侧脸、服装细节与局部改动，再决定是否迁移整批。对照原图逐字查中文，检查未指定区域有无变化。新旧版本各自保留，旧工程不自动升级。
+- Wan 3.0 图像任务分开记录文生图或编辑。连续多图逐张写变量和共同外观锚点，按实际图像入口确认数量。生成视频所用的秒数、首尾帧和视频参考配额不能套给生图。
+- 将引擎标识、入口、经核验参数与证据日期记入 `meta.image_profile`。风格骨架只保留可见结果。更换通道后按新入口重新绑定附件。
 
 ## Midjourney
 
-核验时的默认版本为 **V8.2**，但用户实际选择的版本决定参数兼容性。[版本文档](https://docs.midjourney.com/hc/en-us/articles/32199405667853-Version)
+截至 2026-12-13，[官方帮助中心公告存档](https://github.com/OpenTermsArchive/genai-contrib-snapshots/blob/00eb8b894514a0c063cbc61cae4909afe044ceca/Midjourney/Terms%20of%20Service.html#L1421-L1428)确认 **V9** 已在网页和 Discord 上线并成为 Midjourney 的默认图像模型。参见[发布公告](https://x.com/midjourney/status/2130759354194518145)和[版本兼容表](https://docs.midjourney.com/hc/en-us/articles/32199405667853-Version)。用户选择了旧版时保留指定版本。
 
-| 用途 | 已核验方式 | 使用边界 |
-|---|---|---|
-| V8.1 / V8.2 编辑与参考 | Edit Model，可用最多 4 张参考图；支持局部编辑和扩图 | 按实际网页或 Discord 入口操作；不承诺主体绝对不变 |
-| V7 主体参考 | Omni Reference，单张图，`--oref` 与 `--ow` | 只在明确使用 V7 时采用，不外推到 V8 |
-| 风格参考 | Style Reference，`--sref` | 传递视觉风格，不等同人物身份或物体复制 |
+### V9 生图与编辑
 
-依据：[Edit Model](https://docs.midjourney.com/hc/en-us/articles/48495453462797-Edit-Model)、[Omni Reference](https://docs.midjourney.com/hc/en-us/articles/36285124473997-Omni-Reference)、[Style Reference](https://docs.midjourney.com/hc/en-us/articles/32180011136653-Style-Reference)。
+- 先写主体、位置和相互关系，再写材质、光线及必要文字。复杂画面可分句描述。网页实时预览可用来筛构图，成品仍要逐字核对文字。
+- 多人物、复杂空间关系和长文字可按需启用 Thinking。若实际入口接受命令参数，可用 `--v 9` 选版本、`--thinking` 开启推理，见[参数示例](https://github.com/remorses/egaki/blob/cf9c84b3f2cc164b7c6beca7154d0f54e9dc7d7b/midjourney/AGENTS.md#L63-L92)。普通场景无需默认追加。织物或边饰只需沿一个方向重复时可选单轴平铺。
+- 生图与编辑分别记录版本。修改、扩图和重新构图时核对实际 Edit Model 及其参考图限制，保留原图和修改区域。检查脸型、服装纹样及未指定区域。不沿用旧版主体参考参数。
+- 4K 放大是单独的后处理步骤。交付时核对文件实际像素和放大后的边缘、文字与皮肤细节。
 
-提示词先写主体、空间连接、人物路径和必要材质，再写气氛。只使用当前版本与入口已核验的参数，不拼接不同代际的参数，不声称系统会自动回退到其它版本。
+> 老城区修表铺，窗边工作台占画面下半部。左边的修表师用镊子夹起一颗齿轮，右边顾客的双手平放桌沿。后墙木牌只有“修表”两字。窗光落在铜制工具和蓝色绒布上，木牌清晰可读。 --v 9 --thinking
+
+使用 [Style Reference](https://docs.midjourney.com/hc/en-us/articles/32180011136653-Style-Reference) 时只指定风格，角色身份另行核对。编辑或扩图时查看当前 [Edit Model](https://docs.midjourney.com/hc/en-us/articles/48495453462797-Edit-Model) 的参考限制。
 
 ## 项目级覆盖与文字通道
 
@@ -38,8 +58,8 @@
 
 | 通道 | 可见中文与项目指定品牌字 |
 |---|---|
-| GPT Image 2 | 默认直接渲染，用引号照录，生成后逐字检查 |
-| Midjourney | 默认留空，后期合成贴字 |
+| GPT Image 2.5 / 2.6 | 默认直接渲染，用引号照录，生成后逐字检查 |
+| Midjourney | 默认预留后期贴字位置。若要求 V9 直接渲染，写清原文、位置和字形，放大后逐字验收 |
 
 切换通道时同步说明文字生成与合成安排，更新元数据；不覆盖已交付资产。
 

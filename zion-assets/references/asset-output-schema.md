@@ -12,6 +12,7 @@
 | `meta.source_script_version` | 当前资产包所依据的剧本版本 |
 | `meta.source_scene_ids` | 当前资产包覆盖的稳定场次 ID 列表 |
 | `meta.image_engine` | 需要图像提示词时记录目标图像引擎与版本；未指定时从 [图像引擎](18-image-engines.md) 读取当前默认值 |
+| `meta.image_profile` | 切换引擎或批量交付时单独记录 `model_id`、`entry`、`parameters`、`source`、`checked_at` 与配置修订号。未知项留空，旧稿仍可只带 image_engine |
 | `meta.visual_profile` | 已确认的题材、美术和材质方向 |
 | `meta.style_skeleton` | 项目风格骨架的冻结段文本；同批资产逐字复用，写法见 [资产提示词](asset-prompt-builder.md#项目风格骨架冻结段与变量段) |
 | `meta.style_version` | 冻结段版本号（如 `style_v1`）；替换光源、材质锚点或调色时递增，并记录被替换项 |
@@ -78,7 +79,8 @@
     "source": "合同对峙",
     "source_script_version": "script_v3",
     "source_scene_ids": ["SC001"],
-    "image_engine": "GPT Image 2",
+    "image_engine": "GPT Image 2.5",
+    "image_profile": {"model_id": null, "entry": null},
     "evidence_policy": "允许设计补全",
     "downstream_use": "正式分镜与视频参考",
     "asset_mode": {

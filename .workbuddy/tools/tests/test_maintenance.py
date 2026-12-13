@@ -46,6 +46,65 @@ class SkillInventoryTests(unittest.TestCase):
                 self.assertCountEqual(load(tool).SKILLS, published)
 
 
+class ModelCatalogTests(unittest.TestCase):
+    def test_image_default_is_a_family_and_preserves_video_default(self):
+        builder = load("model_catalog")
+        catalog = json.loads((TOOLS / "model_catalog.json").read_text(encoding="utf-8"))
+        self.assertEqual(catalog["defaults"], {"image": "gpt25", "video": "seedance"})
+        ids = catalog["image"]["gpt25"]["ids"]
+        self.assertNotIn("gpt-image-2.5", ids)
+        for variant in ("sunburst", "flare"):
+            self.assertIn("gpt-image-2.5-" + variant, ids)
+            self.assertIn("gpt-image-2.5-" + variant + "-2026-09-08", ids)
+        for skill in ("zion-assets", "zion-qa"):
+            self.assertIn("**图像默认 GPT Image 2.5**", builder.table(catalog, skill))
+        self.assertNotIn("图像默认", builder.table(catalog, "zion-storyboard"))
+
+    def test_midjourney_version_is_scoped_to_explicit_choice(self):
+        builder = load("model_catalog")
+        catalog = json.loads((TOOLS / "model_catalog.json").read_text(encoding="utf-8"))
+        self.assertEqual(catalog["image"]["mj"]["preferred_version"], "V9")
+        for skill in ("zion-assets", "zion-qa"):
+            table = builder.table(catalog, skill)
+            self.assertNotIn("图像默认 Midjourney", table)
+            self.assertIn("V9", next(row for row in table.splitlines() if "Midjourney" in row))
+
+    def test_image_tables_omit_retired_model_and_dated_snapshots(self):
+        builder = load("model_catalog")
+        catalog = json.loads((TOOLS / "model_catalog.json").read_text(encoding="utf-8"))
+        self.assertNotIn("gpt2", catalog["image"])
+        for skill in ("zion-assets", "zion-qa"):
+            table = builder.table(catalog, skill)
+            self.assertNotIn("`gpt-image-2`", table)
+            self.assertNotIn("-2026-09-08", table)
+            self.assertIn("`gpt-image-2.5-sunburst`", table)
+            self.assertIn("`gpt-image-2.5-flare`", table)
+
+    def test_one_video_row_per_family_keeps_independent_qa_limits(self):
+        builder = load("model_catalog")
+        catalog = json.loads((TOOLS / "model_catalog.json").read_text(encoding="utf-8"))
+        for model in catalog["video"].values():
+            if model.get("variant_of"):
+                parent = catalog["video"][model["variant_of"]]
+                self.assertNotIn("variant_of", parent)
+        for skill in ("zion-qa", "zion-storyboard"):
+            table = builder.table(catalog, skill)
+            magi = [line for line in table.splitlines() if line.startswith("| [MAGI-2")]
+            self.assertEqual(len(magi), 1)
+            self.assertIn("[MAGI-2]", magi[0])
+            if skill == "zion-qa":
+                self.assertRegex(table, r"\[MAGI-2 Preview\].*固定 10 秒")
+                self.assertRegex(table, r"\[MAGI-2 \(SandBase\)\].*4–30 秒")
+
+    def test_published_tables_match_catalog(self):
+        builder = load("model_catalog")
+        catalog = json.loads((TOOLS / "model_catalog.json").read_text(encoding="utf-8"))
+        for skill in builder.FILES:
+            for path, expected in builder.outputs(catalog, skill):
+                with self.subTest(path=path):
+                    self.assertEqual(path.read_bytes(), expected.encode("utf-8"))
+
+
 class SyncTests(Isolated):
     def setUp(self):
         super().setUp()
@@ -111,6 +170,35 @@ class SyncTests(Isolated):
         self.assertEqual(self.run_sync('--dry'), 0)
         self.assertEqual(before, self.inventory(self.base))
 
+    def test_require_all_checks_every_selected_target_before_writes(self):
+        missing = self.targets['workbuddy'] / self.sync.SKILLS[-1]
+        missing.rename(self.base / 'uninstalled')
+        before = self.inventory(self.base)
+        self.assertNotEqual(self.run_sync('--require-all', '--dry'), 0)
+        self.assertNotEqual(self.run_sync('--require-all'), 0)
+        self.assertEqual(before, self.inventory(self.base))
+        self.assertEqual(self.run_sync('--target', 'codex', '--require-all'), 0)
+        self.assertEqual(self.run_sync('--target', 'workbuddy'), 0)
+        self.assertFalse(missing.exists())
+
+    def test_require_all_rejects_partial_installation(self):
+        (self.targets['codex'] / 'zion-novel' / 'SKILL.md').unlink()
+        before = self.inventory(self.base)
+        self.assertNotEqual(self.run_sync('--target', 'codex', '--require-all'), 0)
+        self.assertEqual(before, self.inventory(self.base))
+
+    def test_sync_does_not_publish_or_remove_client_metadata(self):
+        for skill in self.sync.SKILLS:
+            (self.source / skill / '_user_meta.json').write_bytes(b'source')
+        local = self.targets['codex'] / 'zion-qa' / '_user_meta.json'
+        local.write_bytes(b'local')
+        self.assertEqual(self.run_sync('--target', 'codex'), 0)
+        self.assertEqual(local.read_bytes(), b'local')
+        self.assertEqual(list(self.targets['codex'].rglob('_user_meta.json')), [local])
+        (self.source / 'zion-qa' / '_user_meta.json').unlink()
+        self.assertEqual(self.run_sync('--target', 'codex'), 0)
+        self.assertEqual(local.read_bytes(), b'local')
+
     def test_selected_target_mirrors_and_other_target_stays_unchanged(self):
         other = self.inventory(self.targets['workbuddy'])
         self.assertEqual(self.run_sync('--target=codex'), 0)
@@ -155,6 +243,53 @@ class SyncTests(Isolated):
         self.assertEqual(self.run_sync('--dry'), 0)
 
 
+class InstallTests(Isolated):
+    def setUp(self):
+        super().setUp()
+        with patch.dict(sys.modules, {'sync_skills': load('sync_skills')}):
+            self.installer = load('install_skills')
+        self.installer.ROOT = self.base / 'source'
+        self.primary = self.base / 'current' / 'skills'
+        self.legacy = self.base / 'old' / 'skills'
+        self.legacy.mkdir(parents=True)
+        for name in self.installer.SKILLS:
+            source = self.installer.ROOT / name
+            source.mkdir(parents=True)
+            (source / 'SKILL.md').write_text(f'---\nname: {name}\n---\n', encoding='utf-8')
+            (source / '_user_meta.json').write_bytes(b'source')
+
+    def install_fixture(self):
+        with patch.object(self.installer, 'target_roots', return_value=(self.primary, [self.legacy])), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.installer.install('codex')
+
+    def test_installer_preserves_local_metadata_without_triggering_reinstalls(self):
+        self.install_fixture()
+        self.assertEqual(list(self.primary.rglob('_user_meta.json')), [])
+        skill = self.primary / 'zion-qa'
+        local = skill / '_user_meta.json'
+        local.write_bytes(b'current')
+        (skill / 'SKILL.md').write_text('outdated', encoding='utf-8')
+        self.install_fixture()
+        self.assertEqual(local.read_bytes(), b'current')
+        self.assertEqual((skill / 'SKILL.md').read_bytes(),
+                         (self.installer.ROOT / 'zion-qa' / 'SKILL.md').read_bytes())
+        with patch.object(self.installer.shutil, 'copy2', side_effect=AssertionError('unexpected copy')):
+            self.install_fixture()
+
+    def test_legacy_metadata_migrates_and_current_copy_takes_precedence(self):
+        for name in ('zion-qa', 'zion-novel'):
+            old = self.legacy / name
+            old.mkdir()
+            (old / '_user_meta.json').write_bytes(b'legacy')
+        current = self.primary / 'zion-qa'
+        current.mkdir(parents=True)
+        (current / '_user_meta.json').write_bytes(b'current')
+        self.install_fixture()
+        self.assertEqual((current / '_user_meta.json').read_bytes(), b'current')
+        self.assertEqual((self.primary / 'zion-novel' / '_user_meta.json').read_bytes(), b'legacy')
+
+
 RUNNER = '''
 import importlib.util, pathlib, sys, time
 spec = importlib.util.spec_from_file_location('guard_child', sys.argv[1])
@@ -180,7 +315,35 @@ class GuardTests(Isolated):
         super().setUp()
         self.guard = load('skill_guard')
         self.guard.LOCK_DIR = str(self.base / 'locks')
+        self.guard.STATE_DIR = str(self.base / 'state')
+        self.guard.ROOT = str(self.base)
         self.skill = 'zion-storyboard'
+
+    def baseline_cli(self, *args):
+        output = io.StringIO()
+        with patch.object(sys, 'argv', ['guard', *args]), contextlib.redirect_stdout(output), \
+                contextlib.redirect_stderr(output):
+            return self.guard.main(), output.getvalue()
+
+    def test_session_baselines_are_independent_and_do_not_fall_back(self):
+        entry = self.base / self.skill / 'SKILL.md'
+        entry.parent.mkdir()
+        entry.write_bytes(b'original')
+        self.assertEqual(self.baseline_cli('snapshot', '--by', 'A', '--session', 'one')[0], 0)
+        entry.write_bytes(b'changed')
+        self.assertEqual(self.baseline_cli('snapshot', '--by', 'B', '--session', 'two')[0], 0)
+        self.assertEqual(self.baseline_cli('snapshot', '--by', 'legacy')[0], 0)
+        self.assertIn('~ zion-storyboard/SKILL.md', self.baseline_cli('check', '--session', 'one')[1])
+        self.assertNotIn('SKILL.md', self.baseline_cli('check', '--session', 'two')[1])
+        self.assertIn('by legacy', self.baseline_cli('check')[1])
+        self.assertNotEqual(self.baseline_cli('check', '--session', 'missing')[0], 0)
+
+    def test_session_id_cannot_escape_state_directory_or_be_blank(self):
+        self.assertNotEqual(self.baseline_cli('snapshot', '--session', '  ')[0], 0)
+        session = '../../../name:with/separators'
+        self.assertEqual(self.baseline_cli('snapshot', '--session', session)[0], 0)
+        self.assertEqual(self.baseline_cli('check', '--session', session)[0], 0)
+        self.assertEqual(Path(self.guard.baseline_path(session)).parent, self.base / 'state')
 
     def args(self, session='session-a', **kwargs):
         values = dict(skill=self.skill, owner='codex', session=session, intent='fixture', ttl=180, force=False)

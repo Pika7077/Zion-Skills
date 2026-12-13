@@ -1,6 +1,6 @@
 ---
 name: zion-storyboard
-description: 把已有剧本或大纲转成制作级导演分镜、画幅适配、场面调度、镜头时间线和视频生成提示词，并优化既有分镜。剧本创作、人物/场景/道具资产和专项验收分别使用 zion-script、zion-assets、zion-qa。
+description: 把已有剧本或大纲转成制作级导演分镜、画幅适配、场面调度、镜头时间线和视频生成提示词，并优化既有分镜。支持 Seedance、Wan3、HappyWan、MAGI-2 和 MiniMax H3 的提示词适配。剧本创作、人物/场景/道具资产和专项验收分别使用 zion-script、zion-assets、zion-qa。
 ---
 
 # Zion Storyboard：导演分镜与视频制作
@@ -73,7 +73,7 @@ description: 把已有剧本或大纲转成制作级导演分镜、画幅适配�
 
 ### 6. 视频提示词
 
-所有模型共用 [视频提示词卫生](references/12-prompt-hygiene.md) 与 [声音设计、对白与音画关系](references/15-audio-and-lipsync.md)。目标为默认模型时读取 [Seedance 渲染器](references/seedance-prompt-renderer.md)；目标为 MiniMax H3 时读取 [MiniMax H3 适配](references/16-minimax-h3-adapter.md)；其他模型只使用已核验规格。结构化字段见 [输出契约](references/output-schema.md)。
+所有模型共用 [视频提示词卫生](references/12-prompt-hygiene.md) 与 [声音设计、对白与音画关系](references/15-audio-and-lipsync.md)。按[模型目录](references/10-engine-constraints.md)确定入口与分组，再只读命中项。[Seedance](references/seedance-prompt-renderer.md) 用逐镜时间线，[Wan3 与 HappyWan](references/wan-adapter.md) 按入口和素材类型分别组织，[MAGI-2](references/magi-adapter.md) 按实际入口核对时长和素材，[MiniMax H3](references/16-minimax-h3-adapter.md) 用组级三字段或六字段。其他模型在核验前只交草案。结构化字段见 [输出契约](references/output-schema.md)。
 
 保留详细导演稿，生成块按提示词卫生保留执行所需的可见、可听过程与真实入口映射；模型适配只改变表达和字段，不重定义画面判据。复杂反射、多人、文字、连续接触和时空变化按风险给替代拍法或后期方案。
 
@@ -84,6 +84,7 @@ description: 把已有剧本或大纲转成制作级导演分镜、画幅适配�
 完整 JSON 可运行：
 
 ```text
+python scripts/video_models.py --list
 python scripts/export_output.py input.json --validate
 python scripts/export_output.py input.json --audit
 python scripts/export_output.py input.json --format markdown --output output.md
@@ -93,7 +94,7 @@ python scripts/export_output.py input.json --validate --audit --format markdown 
 
 命令在本技能目录执行，或使用脚本的完整安装路径。验证与审计可组合，按顺序全部通过后才导出；任一失败均返回非零状态并保留已有输出。带检查参数但未指定 `--output` 或 `--format` 时只检查。显式指定格式可导出到标准输出，检查报告写到标准错误，便于管道继续读取正文。输出文件不能与任何输入文件相同。
 
-加 `--no-shot-time` 时镜行标题不含逐镜时间码，只保留整段/整组时长；逐镜时间仍在 JSON 里参与校验与配平，不作为交付内容出现。
+加 `--no-shot-time` 时镜行标题不含逐镜时间码，只保留整段/整组时长；逐镜时间仍在 JSON 里参与校验与配平。原生提示词需要的切点和动作时间仍保留。MAGI-2 如需带时间线投喂稿，请用带时码导出。
 
 脚本通过只代表结构检查通过，不等于艺术质量或生成验证。输入文档或视频需要预处理时可运行 `python scripts/parse_input.py <file>`。
 
@@ -111,4 +112,4 @@ python scripts/export_output.py input.json --validate --audit --format markdown 
 正式导演稿每镜明确写景别、运镜（固定也写明）和可见光线结果，再写 `source_scene_id`、时间、完整画面过程、真实资产引用、必要物理反馈、对白/声音、切点和承接状态。
 同场光线可沿用已交代的场次基线，但镜行仍需说明本镜受光与明暗如何被看见；光位或光质改变时写出变化。禁止用“同上”省略独立生成块所需信息；项目级公共参数不在每镜机械重复。
 
-可复跑的行为判据见 [人工案例](tests/manual-regression.md)；自动结构与导出行为见 [脚本回归](tests/test_storyboard_audit.py)。
+可复跑的行为判据见 [人工案例](tests/manual-regression.md)；自动检查见[结构与导出](tests/test_storyboard_audit.py)、[交接与对白](tests/test_handoff.py)、[模型分派](tests/test_video_models.py)。

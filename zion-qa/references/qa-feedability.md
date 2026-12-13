@@ -6,9 +6,47 @@
 
 只采用用户要求、项目 brief、当前交付物及其明确引用的规范、已核验的官方能力。记录适用模型、入口、版本和来源；未核验的信息标为未知。
 
-模型未指定时，可按项目默认（视频 Seedance 2.5、图像 GPT Image 2）初筛，并标注“按默认模型判定”。默认名称不证明当前入口支持相关能力；入口、关键规格或实际资产绑定未确认时，相关结论为“无法验证”，不能写“可直接投喂”或“已通过生成验证”。不因缺少模型而停止可独立完成的语义、因果和冲突检查。
+模型未指定时，可按下表默认值初筛，并标注“按默认模型判定”。默认名称不证明当前入口支持相关能力；入口、关键规格或实际资产绑定未确认时，相关结论为“无法验证”，不能写“可直接投喂”或“已通过生成验证”。不因缺少模型而停止可独立完成的语义、因果和冲突检查。
 
 扫描用户指定的提示词、代码块或结构化字段。仅在说明文字会进入实际投喂内容时纳入；不把导演分析与生成指令混查。
+
+## 模型和入口
+
+<!-- model-catalog -->
+
+**视频默认 Seedance 2.5**。只用于未指定模型的任务。
+
+| 视频模型 | 普通单次时长 | 核对重点 |
+|---|---|---|
+| [Seedance 2.5](https://github.com/bytedance/deer-flow/blob/0a985246fed8c4e21f1d1b8fddf6124183b42b89/skills/public/video-generation/SKILL.md#L192-L202) | ≤30 秒 | 普通生成。延长另行规划，BytePlus Agent Plan 按整秒 4–30。 |
+| [Wan 3.0](https://github.com/AlibabaCloud-Official/Wan3.0/blob/4ff8ec7c43049d975f724feab26bdcbafb16d888/README.md) | ≤30 秒 | Comfy Router 图/视频/音频 10/5/5，视频、音频各合计 ≤15 秒，视频输入与输出合计 ≤30 秒。 |
+| [HappyWan](https://github.com/AlibabaCloud-Official/HappyWan/blob/main/README.md) | ≤45 秒 | Comfy Router 图/视频/音频 50/10/10，各类音视频分别合计 ≤45 秒，视频输入与输出合计 ≤90 秒。 |
+| [MAGI-2](https://github.com/SandAI-org/magi-skills/blob/b47bb56045b5883916eadb902b3f74066e563b4c/skills/magi2-prompt-guide-skill/SKILL.md) | 按入口 | 起止时码单独成行。按指定入口核算，入口不明时先用项目预算。 |
+| [MiniMax H3](https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/README.md#L71-L85) | 4–15 秒 | 按模式核对三或六字段。参考图/视频/音频 9/3/3，混合 ≤12。视频和音频各合计 ≤15 秒。 |
+
+仅当项目或用户明确指定对应入口时检查以下限制。
+
+- [MAGI-2 (SandBase)](https://github.com/sandbaseai/sandbase-docs/blob/d14b12145d0881f2a68197eb9448bd327b6b8f17/api-reference/magi-2.md#L55-L106)（4–30 秒）仅 SandBase /v1/run，整秒。首尾帧与参考组互斥，图/视频/音频 10/5/5，视频和音频各合计 ≤30 秒。
+- [MAGI-2 Preview](https://github.com/SandAI-org/MAGI-2-preview/blob/f68a0f9bbccbea56e0177a9bd912abc3b18ffe61/README.md#L22-L29)（固定 10 秒）开源 Preview 仅文生或单张首帧。
+
+**图像默认 GPT Image 2.5**。只用于未指定模型的任务。
+
+| 图像模型 | 可选 ID | 核对重点 |
+|---|---|---|
+| [GPT Image 2.5](https://github.com/openai/openai-python/blob/36545fd1769e316cf140b31551c54b6e4629743c/src/openai/types/image_model.py#L11-L14) | `gpt-image-2.5-sunburst` / `gpt-image-2.5-flare` | Image2.5 指该系列。变体按实际入口记录，核对编辑、尺寸和透明输出。 |
+| GPT Image 2.6 | `gpt-image-2.6-sunburst` / `gpt-image-2.6-flare` | SDK 已列出标识，先试基准图再决定是否迁移。 |
+| Wan 3.0 图像 | 按入口 | 文生图或编辑单独核验，不能填视频 ID。 |
+| [Midjourney](https://www.midjourney.com/updates/version-9/) | 按入口 | 指定该模型且项目和用户都未定版本时选 V9。分别确认生图和编辑版本，核对参考参数与放大步骤。 |
+
+<!-- /model-catalog -->
+
+**图像**先核实 `meta.image_engine` 和 `meta.image_profile`。项目已有明确模型或变体时保留其版本。未列入表中的型号按原入口复核，不能套用默认模型的参数。仅写 Image2.5 时按 GPT Image 2.5 初筛，不能自行认定已选 Sunburst 或 Flare。需要 API 提交时核对实际 ID 和入口，分别检查参考图、编辑范围、尺寸和画内文字。
+
+指定 MJ 时，按上表或项目指定的版本核验。V9 生图与实际编辑模型分开记录，旧版主体参考参数不能直接复用。Thinking 按需选用。实时预览用于判断构图，4K 放大后按实际文件尺寸与细节验收。仅有生图提示词时无法确认最终分辨率。
+
+**视频**先核实 `target_model`、`model_entry`、生成模式和本组预算。别名与正式名称按同一模型检查，通道特有限制只在对应通道适用。只写 MAGI-2 时不推定具体入口。Wan 3.0 和 HappyWan 各自核对。参考模式要按输入类型、时长和总数核对，逐个回查入口标识。H3 用组级字段，其他模型不得直接照搬其标签。
+
+分别报告**格式检查、入口执行条件、成品验收**。前一项通过不能替代后两项。来源有冲突时列出适用模式、证据和缺项。已核实的超限或无效绑定直接阻断，只有默认值时保留未验证。入口切换后重验参考绑定、时长、编辑范围、对白和必要的画内文字，不把旧通道参数作为风格要求。
 
 ## 第一阶段：明确冲突
 

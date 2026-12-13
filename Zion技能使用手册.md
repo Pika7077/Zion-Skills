@@ -1,6 +1,6 @@
 # Zion 技能使用手册
 
-版本 v7.0.0 · 2026-12-05
+版本 v8.2.0 · 2026-12-13
 
 技能结构：小说 + 剧本 + 资产 + 分镜 + 校验。
 
@@ -141,7 +141,9 @@ $zion-script
 
 ### 图像模型默认
 
-需要图像提示词而未指定引擎时，默认按 `GPT Image 2` 并记录。Midjourney 只有用户主动提出时才使用。默认采用不代表图像已经生成或验收。
+需要图像提示词时，优先按用户指定或项目已确认的模型执行。两者都未指定时默认使用 **GPT Image 2.5**。只写 Image2.5 即可，Sunburst 或 Flare 的具体 ID 按实际入口记录。也可指定 GPT Image 2.6 或 Wan 3.0 图像入口。旧项目保留完整模型 ID，未列出的版本按原入口另行核验。
+
+指定 **Midjourney（MJ）** 且没有版本要求或既有版本时，按 **V9** 写稿。可按需使用 Thinking、单轴平铺和 4K 放大。生图与编辑版本分别核对，详见[图像引擎表](zion-assets/references/18-image-engines.md)。切换模型时保留旧资产和视觉风格，另记入口与参数，先验证身份、材质和文字。
 
 ### 画风分层与检索
 
@@ -202,7 +204,7 @@ $zion-script
 $zion-assets
 从附件剧本建立完整资产包：人物、场景、道具和服装状态。
 原文没有的内容允许提出设计补全，但必须单独标注。
-先输出资产登记和缺口，再为实际需要的资产制作GPT Image 2提示词。
+先输出资产登记和缺口，再为实际需要的资产制作 GPT Image 2.5 提示词。
 ```
 
 只做人物：
@@ -259,9 +261,25 @@ $zion-assets
 
 ### 视频模型默认
 
-需要视频提示词而未指定模型时，默认按 `Seedance 2.5` 并写入参数摘要。只做导演分镜时可以不问模型。默认采用不代表已经实际生成验证。
+需要视频提示词而未指定模型时，按[视频模型目录](zion-storyboard/references/10-engine-constraints.md)中的默认值执行，在参数摘要标明来源。只做导演分镜时可省略模型。选择模型不代表实际生成验证。
 
-用户点名 **MiniMax H3** 时改用 H3 的原生字段结构（带参考图组走六段式，纯文本段走三字段），上游判据一律不变、只换输出壳：时长 4–15 秒，参考素材不超过图 9／视频 3／音频 3，且音频不能单独投。H3 的字段名与上限转述自外部资料，本工作区未独立核验实际入口，投喂前按当前入口复核。
+| 目标 | 分镜如何交接 |
+|---|---|
+| [Wan 3.0 / HappyWan](zion-storyboard/references/wan-adapter.md) | 两款独立选择。分清纯文本、首尾帧、参考、编辑和延长。按实际接入平台核算参考时长与输出预算。 |
+| [MAGI-2](zion-storyboard/references/magi-adapter.md) | 起止时码单独成行。按实际入口与项目预算分组。 |
+| [MiniMax H3](zion-storyboard/references/16-minimax-h3-adapter.md) | 4–15 秒。文本或首尾帧用三字段，多参考用六字段。分类型和混合上限同时核对。 |
+| [Seedance 2.5](zion-storyboard/references/seedance-prompt-renderer.md) | 逐镜时间与切点分明，使用真实附件编号。单次普通生成和延长分开处理。 |
+
+可以这样调用
+
+```text
+$zion-storyboard 用 Wan3 的 Comfy Router 入口规划 25 秒短片，参考视频 8 秒。分组前核算输入与输出总时长，列出接缝。
+$zion-storyboard 改为 HappyWan，保留人物和对白，重新核对分组与附件编号，不复用旧入口绑定。
+$zion-storyboard 用 MAGI-2 做 10 秒文生视频提示词。每段时码单独一行，动作与声音写在下一行。
+$zion-qa 分开说明提示词格式、实际入口条件和成片验收状态。
+```
+
+[结构化交接](zion-storyboard/references/output-schema.md)用 `meta.target_model`、`meta.model_entry`、`meta.generation_mode` 和 `meta.media` 记录选择。未核实的入口只交草案并列待核项。宿主使用的语言模型独立于上述媒体选择。
 
 ### 焦段与机身
 

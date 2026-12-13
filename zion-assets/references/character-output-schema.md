@@ -140,7 +140,8 @@
 | age_range | string | 是 | 年龄段或具体年龄；无法确定时填"未知" |
 | role_level | string | 是 | "主角"/"重要配角"/"功能角色"/"龙套" |
 | first_appearance | string | 否 | 首次出场位置（场次或时间码） |
-| appearance_count | integer | 否 | 出场次数 |
+| appearance_count | integer | 否 | 脚本按命中对白次数暂计，人工复核出场情况 |
+| dialogue_sources | array | 否 | `speaker_line`、`dialogue_line` 从解析正文第 1 行计，`scene_id` 只取原文明示的 SC 编号 |
 
 ### appearance 对象
 

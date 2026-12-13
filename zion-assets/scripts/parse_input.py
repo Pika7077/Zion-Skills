@@ -19,9 +19,10 @@ import argparse
 import json
 import math
 import os
+import re
 import subprocess
 import sys
-from fractions import Fraction
+import tempfile
 from pathlib import Path
 
 
@@ -203,20 +204,26 @@ def extract_video_frames(file_path: str, output_dir: str, interval: float = 3.0)
     try:
         metadata = get_video_metadata(file_path)
         duration = metadata.get('duration_seconds', 0)
-        if duration <= 0:
+        if not math.isfinite(duration) or duration <= 0:
             return frames
 
+        # 每次调用使用独立目录。即使复用同一输出目录，也不会覆盖或误收上次的帧。
+        run_dir = tempfile.mkdtemp(prefix='frames-', dir=output_dir)
         t = 0
+        attempt = 0
         while t < duration:
-            frame_path = os.path.join(output_dir, 'frame_%04d_%.1fs.jpg' % (len(frames), t))
+            frame_path = os.path.join(run_dir, 'frame_%04d_%.1fs.jpg' % (attempt, t))
             cmd = [
-                'ffmpeg', '-y', '-ss', str(t), '-i', file_path,
+                'ffmpeg', '-n', '-ss', str(t), '-i', file_path,
                 '-vframes', '1', '-q:v', '2', frame_path
             ]
-            subprocess.run(cmd, capture_output=True, timeout=30)
-            if os.path.exists(frame_path):
+            result = subprocess.run(cmd, capture_output=True, timeout=30)
+            if result.returncode == 0 and os.path.isfile(frame_path) and os.path.getsize(frame_path):
                 frames.append({'index': len(frames), 'timestamp': t, 'path': frame_path})
-            t += interval
+            else:
+                print(f"[WARNING] {file_path} 在 {t:g}s 未取得有效视频帧", file=sys.stderr)
+            attempt += 1
+            t = attempt * interval
 
     except FileNotFoundError:
         print("[WARNING] 未找到 ffmpeg，无法提取视频帧", file=sys.stderr)
@@ -228,17 +235,17 @@ def extract_video_frames(file_path: str, output_dir: str, interval: float = 3.0)
 
 def extract_video_audio(file_path: str, output_dir: str = None) -> dict:
     """从视频中提取音频为 WAV（16kHz 单声道，供语音识别）"""
-    if output_dir is None:
-        output_dir = os.path.dirname(file_path)
-    audio_path = os.path.join(output_dir, Path(file_path).stem + '_audio.wav')
-
     try:
+        parent = Path(output_dir) if output_dir is not None else Path(file_path).parent
+        parent.mkdir(parents=True, exist_ok=True)
+        run_dir = tempfile.mkdtemp(prefix='audio-', dir=parent)
+        audio_path = os.path.join(run_dir, Path(file_path).stem + '_audio.wav')
         cmd = [
             'ffmpeg', '-i', file_path, '-vn', '-acodec', 'pcm_s16le',
-            '-ar', '16000', '-ac', '1', '-y', audio_path
+            '-ar', '16000', '-ac', '1', '-n', audio_path
         ]
         result = subprocess.run(cmd, capture_output=True, text=True, timeout=120)
-        if result.returncode == 0 and os.path.exists(audio_path):
+        if result.returncode == 0 and os.path.isfile(audio_path) and os.path.getsize(audio_path):
             return {'success': True, 'audio_path': audio_path, 'size_bytes': os.path.getsize(audio_path)}
         return {'success': False, 'error': '音频提取失败: ' + result.stderr[:500]}
     except FileNotFoundError:
@@ -249,46 +256,80 @@ def extract_video_audio(file_path: str, output_dir: str = None) -> dict:
         return {'success': False, 'error': '音频提取出错: ' + str(e)}
 
 
+# 只在行首识别场标，避免把「我第一次来」「外面在下雨」等台词拆成新场。
+_SCENE = re.compile(
+    r'^(?:#{1,6}\s+)?(?:【|\[)?\s*'
+    r'(?:(?:场[次景号]\s*[：:]\s*)?(?P<scene_id>SC\d+)|Scene\s*\d+|第[一二三四五六七八九十百零〇两\d]+[场幕]'
+    r'|场[次景号]\s*[：:]?\s*[一二三四五六七八九十百零〇两\d]+|场景(?=\s*[：:])|内景|外景|内|外|INT\.|EXT\.)'
+    r'(?=$|[\s：:|｜/／·.、，,。—–\-【】\[\]（(])', re.IGNORECASE)
+_LABEL = re.compile(
+    r'^(?:(?:旁白|画外音|字幕|标题|章节).*|场次|场景|场标|场号|地点|时间|时段|内外景|内景|外景|'
+    r'人物|出场人物|角色|角色表|道具|动作|描述|声音|音效|音乐|配乐|镜头|画面|对白|台词|备注|'
+    r'OS|O\.S\.|VO|V\.O\.|Scene|SC\d+|INT\.|EXT\.|https?)$', re.IGNORECASE)
+_DIRECTION = r'(?:（[^）]*）|\([^)]*\))'
+_SPEAKER = re.compile(
+    r"^(?P<name>[^\W\d_][\w·.'\-]{0,7})\s*(?:" + _DIRECTION + r'\s*)*'
+    r'(?:(?P<colon>[：:])\s*(?P<dialogue>.*))?$')
+_STANDALONE_NAME = re.compile(r'(?:[\u3400-\u9fff]{2,4}|[\u3400-\u9fff]{1,3}[A-Z\d]|[A-Z]{2,8})$')
+
+
+def _dialogue_at(lines, index, in_scene):
+    """兼容冒号对白；独立说话人行须在场内并有明确的下一行台词。"""
+    match = _SPEAKER.fullmatch(lines[index])
+    if not match or _LABEL.fullmatch(match['name']):
+        return None
+    name = match['name']
+    if match['dialogue']:
+        return name, match['dialogue'], index
+    if not match['colon'] and (not in_scene or not _STANDALONE_NAME.fullmatch(name)
+                               or name.endswith(('了', '着', '吗', '呢', '吧'))):
+        return None
+
+    # DOCX 提取在段落间插入空行。跳过空行与单独的括注，绝不跨场或吞掉下一位说话人。
+    for next_index in range(index + 1, len(lines)):
+        line = lines[next_index]
+        if not line or re.fullmatch(_DIRECTION, line):
+            continue
+        if _SCENE.match(line) or _SPEAKER.fullmatch(line):
+            return None
+        dialogue = re.sub(r'^(?:' + _DIRECTION + r'\s*)+', '', line)
+        if not dialogue or (not match['colon'] and not re.search(r'[。！？!?….”」』]$', dialogue)):
+            return None
+        return name, dialogue, next_index
+    return None
+
+
 def parse_script_structure(text: str) -> dict:
-    """识别剧本结构：场次、角色、对白、场景描述"""
-    structure = {
-        'scenes': [],
-        'characters': set(),
-        'total_lines': len(text.split('\n')),
-    }
-
-    lines = text.split('\n')
-    current_scene = None
-    scene_patterns = ['第', '场', 'Scene', 'SCENE', 'scene', '幕', '景', '日', '夜', '内', '外']
-
-    for line in lines:
-        line = line.strip()
+    """解析场次和对白，行号从 1 开始，只有原文明示的 SC 编号才作为 scene_id。"""
+    lines = [line.strip() for line in text.lstrip('\ufeff').splitlines()]
+    scenes, dialogues = [], []
+    scene = None
+    consumed = -1
+    for index, line in enumerate(lines):
         if not line:
             continue
-
-        is_scene_marker = False
-        for pattern in scene_patterns:
-            if pattern in line and len(line) < 60:
-                is_scene_marker = True
-                break
-
-        if is_scene_marker:
-            if current_scene:
-                structure['scenes'].append(current_scene)
-            current_scene = {'marker': line, 'content': []}
-        elif current_scene is not None:
-            current_scene['content'].append(line)
-
-        if '：' in line or ':' in line:
-            parts = line.replace(':', '：').split('：', 1)
-            if len(parts) == 2 and len(parts[0]) <= 6:
-                structure['characters'].add(parts[0].strip())
-
-    if current_scene:
-        structure['scenes'].append(current_scene)
-
-    structure['characters'] = list(structure['characters'])
-    return structure
+        marker = _SCENE.match(line)
+        if marker:
+            scene = {'marker': line, 'content': [], 'line': index + 1, 'scene_id': marker['scene_id']}
+            scenes.append(scene)
+            continue
+        if scene is not None:
+            scene['content'].append(line)
+        if index <= consumed:
+            continue
+        result = _dialogue_at(lines, index, scene is not None)
+        if result:
+            speaker, dialogue, consumed = result
+            dialogues.append({
+                'speaker': speaker, 'dialogue': dialogue,
+                'speaker_line': index + 1, 'dialogue_line': consumed + 1,
+                'scene_id': scene['scene_id'] if scene else None,
+            })
+    return {
+        'scenes': scenes, 'dialogues': dialogues,
+        'characters': list(dict.fromkeys(d['speaker'] for d in dialogues)),
+        'total_lines': len(text.split('\n')),
+    }
 
 
 def main():

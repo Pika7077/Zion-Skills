@@ -12,6 +12,11 @@ from datetime import datetime, timezone, timedelta
 from pathlib import Path
 from uuid import uuid4
 
+if __package__:
+    from .parse_input import parse_script_structure
+else:
+    from parse_input import parse_script_structure
+
 
 # ============================================================
 # 人物识别引擎
@@ -35,11 +40,8 @@ class CharacterExtractor:
         # 每次提取生成独立结果，复用实例时也不累加上次的对白。
         self.characters = {}
         self.alias_notes = []
-        # Step 1: 识别剧本结构
-        scene_blocks = self._split_scenes()
-
-        # Step 2: 识别所有出场人物
-        self._identify_characters(scene_blocks)
+        # 与 parse_input.py --structure 共用场标和对白识别规则。
+        self._identify_characters(parse_script_structure(self.text)["dialogues"])
 
         # Step 3: 标出待核实的称呼，名称包含关系不构成合并证据。
         self._flag_possible_aliases()
@@ -56,69 +58,26 @@ class CharacterExtractor:
         # Step 7: 生成输出
         return self._generate_output()
 
-    def _split_scenes(self) -> list:
-        """将文本按场景/场次分割"""
-        scene_patterns = [
-            r'^【场景\d+[：:].*】',
-            r'^第[一二三四五六七八九十\d]+场',
-            r'^Scene\s+\d+',
-            r'^场次[：:]\s*\d+',
-        ]
-
-        blocks = []
-        current_block = []
-        for line in self.lines:
-            is_scene_start = any(re.match(p, line.strip()) for p in scene_patterns)
-            if is_scene_start and current_block:
-                blocks.append("\n".join(current_block))
-                current_block = [line]
-            else:
-                current_block.append(line)
-        if current_block:
-            blocks.append("\n".join(current_block))
-
-        return blocks if blocks else ["\n".join(self.lines)]
-
-    def _identify_characters(self, scene_blocks: list):
-        """从场景块中识别所有人物"""
-        # 对白模式：角色名后跟对白
-        dialogue_pattern = re.compile(r'^([^\s：（(:]{1,8})\s*(?:（[^）]*）\s*|\([^)]*\)\s*)*[：:](.*)')
-
-        for block in scene_blocks:
-            lines = block.splitlines()
-            for line in lines:
-                line = line.strip()
-                if not line:
-                    continue
-
-                # 匹配对白格式
-                d_match = dialogue_pattern.match(line)
-                if d_match:
-                    name = d_match.group(1).strip()
-                    dialogue = d_match.group(2).strip()
-                    # 过滤非人物行（如"旁白""OS""画外音"等）
-                    if not self._is_meta_label(name) and len(name) <= 8:
-                        char_id = self._normalize_name(name)
-                        if char_id not in self.characters:
-                            self.characters[char_id] = {
-                                "name": name,
-                                "aliases": [],
-                                "appearance_count": 0,
-                                "dialogues": [],
-                                "mentions": [],
-                                "context_lines": [],
-                            }
-                        self.characters[char_id]["dialogues"].append(dialogue)
-                        self.characters[char_id]["appearance_count"] += 1
-
-    def _is_meta_label(self, name: str) -> bool:
-        """判断是否是元标签而非人物名"""
-        meta_patterns = [
-            r'^(旁白|OS|画外音|字幕|标题|章节|第.*场|Scene|场次)',
-            r'^[（(]',  # 以括号开头
-            r'^[【\[]',  # 以方括号开头
-        ]
-        return any(re.match(p, name) for p in meta_patterns)
+    def _identify_characters(self, dialogues: list):
+        """保留每句对白回查原文的位置，不根据顺序推断场次编号。"""
+        for item in dialogues:
+            name = item["speaker"]
+            char_id = self._normalize_name(name)
+            if char_id not in self.characters:
+                self.characters[char_id] = {
+                    "name": name,
+                    "aliases": [],
+                    "appearance_count": 0,
+                    "dialogues": [],
+                    "dialogue_sources": [],
+                    "context_lines": [],
+                }
+            character = self.characters[char_id]
+            character["dialogues"].append(item["dialogue"])
+            character["dialogue_sources"].append({
+                key: item[key] for key in ("speaker_line", "dialogue_line", "scene_id")
+            })
+            character["appearance_count"] += 1
 
     def _normalize_name(self, name: str) -> str:
         """标准化人物名，去除空格和标点"""
@@ -252,6 +211,7 @@ class CharacterExtractor:
                 "age_range": "未知",
                 "role_level": role_level,
                 "appearance_count": char["appearance_count"],
+                "dialogue_sources": char["dialogue_sources"],
                 "appearance": {
                     "hair": "未知",
                     "face": "未知",
@@ -302,9 +262,10 @@ class CharacterExtractor:
                 "processed_at": processed_at,
                 "total_characters": len(characters_output),
                 "extraction_notes": [
-                    "自动提取仅识别对白人物与基础语言特征；其他字段保持未知，等待证据复核或授权补全。",
+                    "对白人物和语言特征仅供初筛；独立姓名行需结合上下文复核，角色层级仅按发言次数暂排。",
+                    "dialogue_sources 的行号从 1 开始，scene_id 只使用明示的 SC 编号。",
                     "id 仅为本份结果的兼容序号；extraction_id 用于区分提取记录，重新提取后需按证据映射稳定 asset_id。",
-                ] + self.alias_notes,
+                ] + self.alias_notes + ([] if characters_output else ["未识别到对白人物，请按原文复核场标、姓名行和非对白角色。"]),
             },
             "characters": characters_output,
         }

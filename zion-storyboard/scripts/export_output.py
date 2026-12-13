@@ -16,7 +16,8 @@ import re
 import sys
 from contextlib import nullcontext, redirect_stdout
 from datetime import datetime
-from storyboard_audit import audit_assets, audit_content, audit_timing, number
+from storyboard_audit import audit_assets, audit_content, audit_timing, number, _prompts_requested
+from video_models import mode_for, model_issues, prompt_body, render_prompt, resolve
 
 # 观察方式：字段名 pov_family 沿用旧名以兼容历史数据；取值现直接写名称（不用 V 代号）。
 # 下表仅在读到旧代号时用于翻出可读名称。
@@ -164,7 +165,7 @@ def validate_shot(shot: dict, require_prompt: bool = False) -> list:
             errors.append(f'{label} 的 {field} 必须为字符串')
     if shot.get('lighting') == '同上':
         errors.append(f"镜头 {shot.get('shot_number', '?')} 的 lighting 不能只写同上")
-    prompt = generation_prompt(shot)
+    prompt = prompt_body(shot)
     if require_prompt and (not isinstance(prompt, str) or not prompt.strip()):
         errors.append(f"镜头 {shot.get('shot_number', '?')} 缺少 generation_prompt/seedance_prompt")
     return errors
@@ -184,13 +185,14 @@ def validate_document(data):
         return ['shots 必须是非空列表']
     if any(not isinstance(shot, dict) for shot in shots):
         return ['shots 中每个镜头必须是对象']
-    require_prompt = meta.get('include_generation_prompts') is True or any(
-        generation_prompt(shot) for shot in shots
-    )
+    requested = _prompts_requested(data)
+    require_prompt = requested and data.get('generation_block') is None
     errors = []
     for shot in shots:
         errors.extend(validate_shot(shot, require_prompt=require_prompt))
     errors.extend(audit_assets(data)['issues'])
+    if requested and not errors:
+        errors.extend(model_issues(data))
     return errors
 
 
@@ -552,18 +554,19 @@ def generate_markdown(data: dict, show_shot_time: bool = True) -> str:
             md.append(f"- **角度**：{shot.get('camera_angle', '')}")
         if shot.get('scene_ref_angle'):
             md.append(f"- **场景参考**：{shot.get('scene_ref_angle')}参考")
-        if shot.get('character_refs'):
-            md.append(f"- **人物引用**：{'、'.join(shot.get('character_refs'))}")
-        if shot.get('scene_refs'):
-            md.append(f"- **场景引用**：{'、'.join(shot.get('scene_refs'))}")
-        if shot.get('prop_refs'):
-            md.append(f"- **道具引用**：{'、'.join(shot.get('prop_refs'))}")
-        if shot.get('asset_refs'):
-            md.append(f"- **其他资产引用**：{'、'.join(shot.get('asset_refs'))}")
+        for field, label in [('character_refs', '人物'), ('scene_refs', '场景'),
+                             ('prop_refs', '道具'), ('asset_refs', '其他资产')]:
+            refs = shot.get(field)
+            if refs:
+                value = refs if isinstance(refs, str) else '、'.join(refs)
+                md.append(f"- **{label}引用**：{value}")
         md.append(f"- **画面描述**：{shot.get('description', '')}")
         for key, label in [('shot_function', '镜头目的'), ('new_feedback', '信息与变化'),
                            ('continuity_in', '起始状态'), ('continuity_out', '结束状态'),
-                           ('cut_motivation', '切点理由'), ('addition_note', '来源与补充')]:
+                           ('cut_motivation', '切点理由'), ('addition_note', '来源与补充'),
+                           ('transition_out', '转场'), ('internal_beats', '镜内阶段'),
+                           ('post_plan', '后期安排'), ('deliverable_variants', '交付版本'),
+                           ('accessibility_notes', '无障碍说明')]:
             if shot.get(key):
                 md.append(f"- **{label}**：{shot[key]}")
 
@@ -574,8 +577,9 @@ def generate_markdown(data: dict, show_shot_time: bool = True) -> str:
         if shot.get('physical_feedback'):
             md.append(f"- **物理反馈**：{shot.get('physical_feedback', '')}")
         if shot.get('dialogue'):
-            md.append(f"- **对白**：\"{shot.get('dialogue', '')}\"（{shot.get('dialogue_tone', '')}）")
-        prompt = generation_prompt(shot)
+            tone = f"（{shot['dialogue_tone']}）" if shot.get('dialogue_tone') else ''
+            md.append(f"- **对白**：{shot['dialogue']}{tone}")
+        prompt = prompt_body(shot)
         if prompt:
             md.append(f"- **生成提示词**：`{prompt}`")
         md.append("")
@@ -620,30 +624,31 @@ def generate_markdown(data: dict, show_shot_time: bool = True) -> str:
     md.append(_line('时间结构检查', '通过' if not fissues else '未通过', not fissues))
     md.append('脚本不验证原文保真、物理合理性、艺术效果或模型生成成功。\n')
 
-    prompts = [(shot, generation_prompt(shot)) for shot in shots if generation_prompt(shot)]
-    if prompts:
-        model_label = meta.get('target_model') or '未指定模型'
-        md.append(f"## {model_label} 完整提示词\n")
-        md.append("```text")
-
-        if data.get('group_summary'):
-            md.append(f"本组剧情：{data['group_summary']}")
-        if data.get('environment'):
-            md.append(f"环境：{data['environment']}")
-        md.append("")
-
-        for shot, prompt in prompts:
-            tr = format_time_range(shot)
-            n = shot.get('shot_number', '?')
-            md.append(f"镜头{n}（{tr}）：{prompt}" if show_shot_time
-                      else f"镜头{n}：{prompt}")
-
-        if data.get('constraints'):
-            md.append(f"约束：{data['constraints']}")
-        if data.get('ending_state'):
-            md.append(f"\n本组末尾空间状态：{data['ending_state']}")
-        md.append(f"视频时长：{meta.get('total_duration_seconds', 0)}秒")
-        md.append("```\n")
+    if _prompts_requested(data):
+        model = resolve(meta)
+        label = meta.get("target_model") or "未指定模型"
+        entry = model["model_entry"] or "待核实"
+        errors = validate_document(data)
+        if errors or not passed or fissues:
+            md.append("## 生成块未导出\n")
+            md.extend("- " + issue for issue in errors)
+            md.append("请先解决上方校验或审计问题。\n")
+        else:
+            title = "完整提示词" if model["id"] else "未适配草案"
+            md.append(f"## {label} {title}\n")
+            md.append(f"入口 {entry} · 模式 {mode_for(meta)} · 本地结构通过，入口与生成结果另验。\n")
+            if model["id"] and entry != "待核实" and not model["entry_matched"]:
+                md.append("未收录该入口的专项约束，仅检查模型通用规则。\n")
+            if model["id"] == "magi2":
+                md.append("仅按项目预算初筛，当前入口的模型上限待核验。\n")
+            if model["id"] == "happywan" and entry in ("comfy-router", "vercel") and mode_for(meta) in ("extend", "edit"):
+                seconds = -1 if mode_for(meta) == "edit" else meta.get("total_duration_seconds")
+                md.append(f"- 请求参数 ratio=adaptive，duration={seconds}")
+            for item in meta.get("media", []):
+                md.append(f"- {item['type']} → {item['target_reference']}")
+            if not show_shot_time and model.get("renderer") == "magi":
+                md.append("已隐藏时段，交给模型前请使用带时间线的版本。")
+            md.extend(["\n```text", render_prompt(data, model, show_shot_time), "```\n"])
 
     # 收束方式
     if data.get('ending_method'):

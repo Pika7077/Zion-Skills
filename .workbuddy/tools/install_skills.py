@@ -11,7 +11,7 @@ import sys
 import tempfile
 import time
 
-from sync_skills import SKILLS, validate_source_files, walk
+from sync_skills import SKILLS, USER_META, validate_source_files, walk
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -124,6 +124,16 @@ def install(target):
                     output = staged / name / relative
                     output.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(source, output)
+                # Local client metadata belongs to this machine. Prefer the current
+                # installation over older copies when migrating to a new directory.
+                for old in old_copies:
+                    if old.name != name:
+                        continue
+                    for metadata in old.rglob(USER_META):
+                        output = staged / name / metadata.relative_to(old)
+                        if metadata.is_file() and not output.exists():
+                            output.parent.mkdir(parents=True, exist_ok=True)
+                            shutil.copy2(metadata, output)
                 if not same_files(sources[name], staged / name):
                     raise OSError(f"Staged copy did not verify: {name}")
 

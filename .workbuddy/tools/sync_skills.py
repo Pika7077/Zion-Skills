@@ -5,9 +5,10 @@
     python .workbuddy/tools/sync_skills.py --target codex       # 只同步 ~/.agents/skills
     python .workbuddy/tools/sync_skills.py --target workbuddy   # 只同步 ~/.workbuddy/skills
     python .workbuddy/tools/sync_skills.py --dry                # 只报告差异
+    python .workbuddy/tools/sync_skills.py --target codex --dry --require-all  # 缺装时报错
 
 镜像规则：安装目录内的技能文件与工作区保持一致——缺失文件补齐，
-内容不同的覆盖，工作区已删除的文件一并移除。__pycache__ 与 .pyc 不参与同步。
+内容不同的覆盖，工作区已删除的文件一并移除。本机 _user_meta.json 与 Python 缓存不参与同步。
 
 多会话协作时用 --target 只写自己那份：codex 写 ~/.agents/skills，
 WorkBuddy 写 ~/.workbuddy/skills，避免两边同时写同一目录。
@@ -25,6 +26,7 @@ from urllib.parse import unquote, urlsplit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 SKILLS = ["zion-assets", "zion-novel", "zion-qa", "zion-script", "zion-storyboard"]
+USER_META = "_user_meta.json"
 TARGETS = {
     "codex": os.path.join(os.path.expanduser("~"), ".agents", "skills"),
     "workbuddy": os.path.join(os.path.expanduser("~"), ".workbuddy", "skills"),
@@ -39,7 +41,7 @@ def walk(base):
     for dp, dn, fn in os.walk(base, onerror=fail):
         dn[:] = [d for d in dn if d != "__pycache__"]
         for f in fn:
-            if f.endswith((".pyc", ".pyo")):
+            if f == USER_META or f.endswith((".pyc", ".pyo")):
                 continue
             p = os.path.join(dp, f)
             out[os.path.relpath(p, base)] = p
@@ -77,6 +79,7 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument("--target", choices=sorted(TARGETS))
     parser.add_argument("--dry", action="store_true", help="只报告差异，不写入")
+    parser.add_argument("--require-all", action="store_true", help="所选目标缺少任一技能入口时，写入前停止")
     args = parser.parse_args(argv)
     dry = args.dry
     which = [args.target] if args.target else list(TARGETS)
@@ -97,6 +100,15 @@ def main(argv=None):
     except (OSError, UnicodeError, ValueError) as error:
         print("同步已停止：%s" % error, file=sys.stderr)
         return 1
+
+    if args.require_all:
+        missing = [os.path.join(TARGETS[name], skill) for name in which for skill in SKILLS
+                   if not os.path.isfile(os.path.join(TARGETS[name], skill, "SKILL.md"))]
+        if missing:
+            for path in missing:
+                print("缺少已安装的技能入口：%s/SKILL.md" % path, file=sys.stderr)
+            print("同步已停止，请先用 install_skills.py 补装。", file=sys.stderr)
+            return 1
 
     added = updated = removed = 0
     for name in which:

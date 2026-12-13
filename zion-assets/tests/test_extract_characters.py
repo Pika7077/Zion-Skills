@@ -85,6 +85,41 @@ class CharacterSchemaRegression(unittest.TestCase):
         self.assertEqual(by_name['林岚']['dialogue_style']['sample_lines'], ['签了。'])
         self.assertEqual(by_name['周衡']['dialogue_style']['sample_lines'], ['不签。'])
 
+    def test_scene_labels_and_ambiguous_short_lines_are_not_speakers(self):
+        text = ('地点：医院\n时间：清晨\n出场人物：林岚\n12:30\n旁白（低声）：天亮了。\n'
+                'SC001 医院 清晨\n角色：林岚\n动作：关门。\n字幕：一周前。\n林岚：请进。\n'
+                '门开了\n他没说话。\n旁白甲：天黑了。\n'
+                '周衡\n林岚：明天再来。\n地点\n外面还在下雨。')
+        result = CharacterExtractor(text).extract()
+        self.assertEqual([c['name'] for c in result['characters']], ['林岚'])
+        self.assertEqual(result['characters'][0]['appearance_count'], 2)
+
+    def test_mixed_speaker_formats_share_scene_and_source_evidence(self):
+        text = '【场景1：办公室 - 日】\n角色A\n（低声）请进。\nSC002 门口 夜\n角色A：别走！'
+        result = CharacterExtractor(text).extract()
+        self.assertEqual(len(result['characters']), 1)
+        character = result['characters'][0]
+        self.assertEqual(character['name'], '角色A')
+        self.assertEqual(character['dialogue_style']['sample_lines'], ['请进。', '别走！'])
+        self.assertEqual(character['dialogue_sources'], [
+            {'speaker_line': 2, 'dialogue_line': 3, 'scene_id': None},
+            {'speaker_line': 5, 'dialogue_line': 5, 'scene_id': 'SC002'},
+        ])
+
+    def test_script_page_to_parser_json_to_characters(self):
+        with tempfile.TemporaryDirectory() as td:
+            source = Path(td)/'scene.txt'
+            source.write_text('SC001 医院走廊 清晨\n林岚\n我第一次来。\n周衡\n外面在下雨。', encoding='utf-8')
+            parsed = subprocess.run([sys.executable, '-B', '-X', 'utf8', str(SCRIPTS/'parse_input.py'),
+                                     str(source), '--structure'], capture_output=True, text=True,
+                                    encoding='utf-8', check=True, timeout=10)
+            result = self.run_cli('-', stdin=parsed.stdout)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            characters = json.loads(result.stdout)['characters']
+            self.assertEqual([c['name'] for c in characters], ['林岚', '周衡'])
+            self.assertEqual([c['dialogue_sources'][0]['scene_id'] for c in characters], ['SC001'] * 2)
+            self.assertEqual([c['dialogue_sources'][0]['speaker_line'] for c in characters], [2, 4])
+
     def test_possible_alias_notes_do_not_accumulate_between_runs(self):
         extractor = CharacterExtractor('林婉儿：我到了。\n婉儿：等一下。')
         first, second = extractor.extract(), extractor.extract()

@@ -32,6 +32,35 @@ class ParserRegression(unittest.TestCase):
         self.pdf = self.base/'input.pdf'
         self.pdf.write_bytes(b'fixture')
 
+    def test_script_page_scene_and_speakers_retain_source_positions(self):
+        text = 'SC001 医院走廊 清晨\n林岚\n我第一次来。\n周衡\n外面在下雨。'
+        structure = parser.parse_script_structure(text)
+        self.assertEqual(structure['characters'], ['林岚', '周衡'])
+        self.assertEqual(len(structure['scenes']), 1)
+        self.assertEqual(structure['scenes'][0]['scene_id'], 'SC001')
+        self.assertEqual(structure['scenes'][0]['content'], text.splitlines()[1:])
+        self.assertEqual(structure['dialogues'][1], {
+            'speaker': '周衡', 'dialogue': '外面在下雨。',
+            'speaker_line': 4, 'dialogue_line': 5, 'scene_id': 'SC001',
+        })
+
+    def test_legacy_and_numbered_headers_only_at_scene_boundaries(self):
+        headers = ['第一场 大厅', 'Scene 2', '场次：3', '【场景4：走廊 - 日】',
+                   '外景 公园 夜', 'INT. KITCHEN - DAY', '场景：医院',
+                   '## SC007｜门外｜早晨', '场次：SC008 图书馆']
+        text = '\n'.join(header + '\n林岚：今天是第一次来，外面天黑了。' for header in headers)
+        structure = parser.parse_script_structure(text)
+        self.assertEqual([s['marker'] for s in structure['scenes']], headers)
+        self.assertEqual([d['scene_id'] for d in structure['dialogues']], [None] * 7 + ['SC007', 'SC008'])
+        self.assertEqual(structure['characters'], ['林岚'])
+
+    def test_stage_notes_and_blank_docx_paragraphs_do_not_cross_scenes(self):
+        text = 'SC001 走廊 夜\n林岚\n（未说出口）\nSC002 医院 日\n周衡\n\n（低声）\n\n来了。'
+        structure = parser.parse_script_structure(text)
+        self.assertEqual(structure['characters'], ['周衡'])
+        self.assertEqual(structure['dialogues'][0]['dialogue_line'], 9)
+        self.assertEqual(structure['dialogues'][0]['scene_id'], 'SC002')
+
     def test_docx_tables_nested_cells_and_body_order(self):
         try:
             import docx
@@ -118,6 +147,40 @@ class ParserRegression(unittest.TestCase):
             result = parser.extract_video_frames('fixture.mp4', str(self.base/'frames'), 1.5)
         self.assertEqual([item['timestamp'] for item in result], [0, 1.5, 3.0])
         self.assertEqual(len({item['path'] for item in result}), 3)
+
+    def test_shared_frame_destination_never_reuses_stale_or_failed_output(self):
+        output = self.base / 'frames'
+        output.mkdir()
+        old = output / 'frame_0000_0.0s.jpg'
+        old.write_bytes(b'old')
+
+        def ffmpeg(cmd, **kwargs):
+            self.assertIn('-n', cmd)
+            source = cmd[cmd.index('-i') + 1]
+            if source != 'missing.mp4':
+                Path(cmd[-1]).write_bytes(b'' if source == 'empty.mp4' else source.encode())
+            return SimpleNamespace(returncode=int(source == 'failed.mp4'))
+
+        with patch.object(parser, 'get_video_metadata', return_value={'duration_seconds': 1}), \
+                patch.object(parser.subprocess, 'run', side_effect=ffmpeg), redirect_stderr(io.StringIO()):
+            first = parser.extract_video_frames('a.mp4', str(output))
+            second = parser.extract_video_frames('b.mp4', str(output))
+            for source in ('failed.mp4', 'missing.mp4', 'empty.mp4'):
+                self.assertEqual(parser.extract_video_frames(source, str(output)), [])
+        self.assertEqual(old.read_bytes(), b'old')
+        self.assertEqual(Path(first[0]['path']).read_bytes(), b'a.mp4')
+        self.assertEqual(Path(second[0]['path']).read_bytes(), b'b.mp4')
+
+    def test_audio_outputs_with_same_source_name_are_isolated(self):
+        def ffmpeg(cmd, **kwargs):
+            self.assertIn('-n', cmd)
+            Path(cmd[-1]).write_bytes(cmd[cmd.index('-i') + 1].encode())
+            return SimpleNamespace(returncode=0)
+        with patch.object(parser.subprocess, 'run', side_effect=ffmpeg):
+            a = parser.extract_video_audio('a/clip.mp4', str(self.base))
+            b = parser.extract_video_audio('b/clip.mp4', str(self.base))
+        self.assertEqual(Path(a['audio_path']).read_bytes(), b'a/clip.mp4')
+        self.assertEqual(Path(b['audio_path']).read_bytes(), b'b/clip.mp4')
 
     def test_cli_rejects_invalid_frame_interval(self):
         video = self.base/'fixture.mp4'

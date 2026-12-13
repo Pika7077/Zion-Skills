@@ -20,10 +20,10 @@ JSON 保留旧字段。下表明确字段用途；`lighting` 在正式导演稿�
 | meta.project_id | 继承剧本的稳定项目 ID |
 | meta.source_script_version | 本分镜所依据的剧本版本 |
 | meta.source_scene_ids | 本生成组覆盖的稳定场次 ID 列表 |
-| meta.target_model | 目标视频模型与版本；用户未指定时从 [模型适配](10-engine-constraints.md) 读取当前默认值，用户指定 MiniMax H3 时按 [MiniMax H3 适配](16-minimax-h3-adapter.md) 输出生成块。只做导演分镜时可为空 |
+| meta.target_model | 目标视频模型与版本；用户未指定时从 [模型适配](10-engine-constraints.md) 读取当前默认值，目标决定生成块格式。只做导演分镜时可为空 |
 | meta.image_engine | 旧数据兼容字段；新分镜不负责选择图像引擎，资产图像引擎记录在 `zion-assets` 交接包中 |
 | meta.pacing_profile | narrative（默认）/ high_energy / legacy_quota |
-| meta.generation_limit_seconds | 包含生成提示词时，填本项目采用的单次预算；用户给定值优先，否则从 [模型适配](10-engine-constraints.md) 读取当前默认模型的已核验上限并说明来源。纯导演稿可空 |
+| meta.generation_limit_seconds | 包含生成提示词时，填本项目采用的单次预算；从[模型适配](10-engine-constraints.md)读取所选入口上限，再与项目给定的更短预算取小。未知上限时仅按项目预算交草案。纯导演稿可空 |
 | shots[].shot_function | 镜头带来的叙事作用 |
 | shots[].source_scene_id | 当前镜头回指的剧本场次 ID；必须存在于 `meta.source_scene_ids` |
 | shots[].asset_refs / character_refs / scene_refs / prop_refs | 当前镜头实际使用的资产引用；每项必须唯一命中 `meta.asset_mode` 中保留 ID、版本、状态和文件映射的交接项 |
@@ -39,7 +39,7 @@ JSON 保留旧字段。下表明确字段用途；`lighting` 在正式导演稿�
 | shots[].addition_note | 原文依据或导演补充说明，不进入生成块 |
 | shots[].camera_move_triplet | 主动运镜的 origin/direction/stop_result；固定可省略 |
 | shots[].internal_beats | 可选；一镜到底或复杂长镜头的内部时间阶段。阶段共享同一 `shot_number`，记录时间、主体/焦点、摄影机路径和新增信息，不作为独立切镜 |
-| shots[].generation_prompt | 目标模型的生成指令；独立写出本镜起始空间关系、关键动作及物理反馈的可见先后、落幅与必要声音；有情绪任务时写出造成情绪的空间/关系变化，细节随风险增减。纯导演稿可空，旧数据的 `seedance_prompt` 仍可读取 |
+| shots[].generation_prompt | 除 H3 外的逐镜纯正文，不加镜号和时间前缀。独立写出本镜起始空间关系、关键动作及物理反馈的可见先后、落幅与必要声音；有情绪任务时写出造成情绪的空间/关系变化，细节随风险增减。纯导演稿可空，旧 Seedance 数据的 `seedance_prompt` 仍可读取，换已适配模型需重新写稿 |
 | shots[].post_plan | 可选；需要后期时记录具体目的、所需层、可替换区域、余量和降级路径，不写泛泛“后期优化” |
 | shots[].deliverable_variants | 可选；当前镜头涉及的画幅、语言、字幕、声音或内容版本及差异 |
 | shots[].accessibility_notes | 可选；无声理解、非颜色单通道、闪烁风险或字幕可读性的项目级处理与待验证项 |
@@ -60,6 +60,15 @@ JSON 保留旧字段。下表明确字段用途；`lighting` 在正式导演稿�
 
 详细分镜的新增字段与模型提示词分别导出，不把导演目的放入生成指令。variety_check 是诊断统计；不能由数据自带 passed=true 跳过重新检查。脚本结果不等于源文保真、物理合理性或实际生成验收。
 
+
+## 入口、模式和素材
+
+- `meta.target_model` 用显示名或实际 ID。用 `python scripts/video_models.py --list` 查看常用系列，用 `python scripts/video_models.py --model Wan3 --entry comfy-router` 查询别名与具体入口规格。已写入项目的模型不随默认值变动。按需在 `meta.model_entry` 记录渠道。支持的规则见[模型适配](10-engine-constraints.md)，未收录限制待核验。
+- `meta.generation_mode` 取 `text`、`frames`、`reference`、`edit`、`extend`。省略时由素材推断前三种。编辑和延长需要源视频，延长的镜头时间只覆盖新增片段。`meta.request_ratio` 和 `meta.request_duration` 可记录 HappyWan 编辑或延长所需的请求设置。自动时长不替代正数的分镜组长和预算。
+- `meta.media` 为按入口顺序排列的附件列表。每项用 `type` 表明 `first_frame`、`last_frame`、`reference_image`、`reference_video` 或 `reference_audio`，Wan3 支持的入口可另用 `file` 或 `link`。每项须有唯一的 `target_reference`。已登记素材另填 `asset_id`，检查已上传记录与入口标识是否相符。视频或音频附正数 `duration_seconds`。入口标识应与已登记资产一致，直接提供的输入也要核实绑定。不要仅凭名称声称附件可用。协作稿的资产别名建议用空格或标点与动作隔开。
+- [Wan3 与 HappyWan](wan-adapter.md)按真实入口分类型编号。[MAGI-2](magi-adapter.md)由导出器将时码另起一行。普通模型不混入 H3 的组级字段。
+- [MiniMax H3](16-minimax-h3-adapter.md)用顶层 `generation_block` 对象，所有值为非空字符串，按入口三字段或六字段填写。首尾帧模式另填顶层 `frame_instruction`。组级输出保留必需的原生指令，不再拼接逐镜提示词或导演说明。全组保留 `shots`，其中不写 `generation_prompt` 或 `seedance_prompt`。
+- 输出时分别核对格式、入口执行条件、成品验收。`--validate` 检查结构、来源、引用和模型字段，`--audit` 加查完整时间轴和容量。离线检查不验证真实上传、成片或账户权限。隐藏逐镜时间的阅读稿不能替代要求时码的模型原稿。H3 原生切点和动作中的时间说明始终保留。
 
 ## JSON 最小完整样例
 
@@ -100,7 +109,7 @@ JSON 保留旧字段。下表明确字段用途；`lighting` 在正式导演稿�
     "continuity_out": "文件停在桌面，双方手均不接触纸张",
     "cut_motivation": "持续观察拒绝落定后的关系",
     "dialogue": "",
-    "generation_prompt": "镜头1（0–6秒）：桌侧双人中景，平视固定，左侧窗光照亮手和文件，人物背光侧保留面部细节。周衡沿桌面将文件推回林岚面前，林岚收回停在桌面的手；纸张滑移后停住，摩擦声停止，两人保持静默。"
+    "generation_prompt": "桌侧双人中景，平视固定，左侧窗光照亮手和文件，人物背光侧保留面部细节。周衡沿桌面将文件推回林岚面前，林岚收回停在桌面的手；纸张滑移后停住，摩擦声停止，两人保持静默。"
   }],
   "ending_state": "文件停在林岚面前，两人隔桌，没有触碰文件",
   "constraints": "保留纸张摩擦声及室内底噪，无新增台词、配乐或字幕"
@@ -112,3 +121,17 @@ JSON 保留旧字段。下表明确字段用途；`lighting` 在正式导演稿�
 如提供 `fidelity_gate.dialogue_capacity.total_min_seconds`，值为本组实际时间规划占用，并在导演稿说明并行/串行安排。不提供时脚本只做保守估计。新数据不能伪填容量零值以绕过对白规划。
 
 物理反馈在详细稿中可分栏解释，在生成提示词中要回写为实际可见过程。source/addition_note 不自动进入模型提示词。
+
+## H3 字段片段
+
+以下为一份 6 秒 H3 纯文本组的顶层片段。结合逐镜导演稿使用。
+
+```json
+{
+  "generation_block": {
+    "integrated_multimodal_description": "[Shot 1] In a locked medium shot, a man slides a sheet of paper to the woman across the desk. Both withdraw their hands.",
+    "overall_soundscape": "Paper scrapes lightly against the desk. Quiet room tone.",
+    "non_diegetic_music": "None."
+  }
+}
+```

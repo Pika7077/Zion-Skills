@@ -8,13 +8,16 @@
 
 | 内容 | 唯一来源 |
 |---|---|
+| 小说结构与人物 | `zion-novel/references/structure.md` |
+| 小说续写与信息顺序 | `zion-novel/references/continuation.md` |
+| 小说修订与联动 | `zion-novel/references/revision.md` |
 | 小说叙述、视角、心理与文风 | `zion-novel/references/prose.md` |
 | 小说审读、跨章查证与复验 | `zion-qa/references/qa-novel.md` |
 | 画面内容设计：场次构建与切镜、与剧情有关的画面层次、**用空间与视角承载情绪（情绪→空间→视角的顺序、空间的物理事实三类、视角随心态走线、三层压力叠加、隐藏感替代表演）**、对白转场面调度、物理反馈 | `zion-storyboard/references/visual-storytelling.md` |
 | 题材美术（形制／材质／器物／色板／锁定项） | `zion-assets/references/19-genre-style-profiles.md` |
 | 资产跨镜一致性：身份与外观锁定、漂移治理、参考图分层 | `zion-assets/references/14-asset-consistency.md` |
 | 资产提示词构建：锚点与补全边界、尺度链、分层、模板选择、冻结段与变量段、**批次规划（基准先行再派生）**、同族变体、**多格拼图（一图多景）与成品资产的区分**、**该删与该留（类型声明／技术名词／听觉信息）**、**非物理元素的排列规律** | `zion-assets/references/asset-prompt-builder.md` |
-| 图像引擎候选与规格（默认 GPT Image 2；Midjourney 仅在显式要求时启用） | `zion-assets/references/18-image-engines.md` |
+| 图像入口选择、参数与视觉冻结段分离 | `zion-assets/references/18-image-engines.md` |
 | 场景一致性：地理／竖屏动线／**净空与体量（`clearance`）**／S0–S5 状态阶梯／跨观察方向光线对齐／空场政策／环境叙事分层／视频可用性预检／取舍顺序与三项核心质感／俯视空间位置图 | `zion-assets/references/26-scene-consistency.md` |
 | 资产登记与治理：稳定 ID、状态准入（identified→uploaded→deprecated）、版本与状态变体、**重制触发清单**、文件与引用映射、跨类别关系、**系列与跨项目复用**、交接包 | `zion-assets/references/asset-registry-and-handoff.md` |
 | 视觉语言（构图／镜头／调度／光色气质，含影人拆解） | `zion-assets/references/director-vision-language.md` |
@@ -48,6 +51,9 @@
 | 无障碍、本地化与最终交付的前期设计（字幕、无声观看、非颜色单通道、闪烁风险、多平台版本矩阵） | `zion-storyboard/references/38-accessibility-localization-delivery.md` |
 | 声音设计：逐轨录音/生成路径、场景声景基线、**三层功能（基础／叙事／情感）的齐缺与取舍**、动态听觉前后景、客观/心理声场、J-cut/L-cut、对白语气位与画外声、**角色音色设定（`voice_profiles`，取自 `zion-assets` 的声音身份）** | `zion-storyboard/references/15-audio-and-lipsync.md` |
 | 提示词可执行性：主体锚定与单主体句、指代归属、具象判据、**详略由风险决定**、正向优先于否定、**画面内文字三需求**、示例句来源纪律 | `zion-storyboard/references/12-prompt-hygiene.md` |
+| 模型 ID、默认选择、数值与入口规则 | `.workbuddy/tools/model_catalog.json` 生成资产、分镜、QA 的表及分镜本地数据 |
+| Wan3 与 HappyWan 的入口模式和素材映射 | `zion-storyboard/references/wan-adapter.md` |
+| MAGI-2 的时间线、正式版与 Preview 区别 | `zion-storyboard/references/magi-adapter.md` |
 | 可选视频模型 MiniMax H3（字段集、时长、素材上限、映射与边界） | `zion-storyboard/references/16-minimax-h3-adapter.md` |
 | 动作强度分档 R1/R2/R3、主体/摄影机/播放速度分开、相对运动参照与关键接触可读性 | `zion-storyboard/references/action-choreography-rules.md` |
 | 张力分布检查（波峰波谷，不用分值模型）／冲突的构造（四要素、去台词检验、升级、立场、空间参与、**两难困境**）／结局四形态与收束纪律 | `zion-script/references/03-story-requirements.md` |
@@ -94,13 +100,13 @@
 
 两侧的 S 状态编号必须指向同一状态定义。
 
-### 不在地图内的档（2026-09-22 审验确认）
+### 不在地图内的档
 
 以下档是**流程契约、输出格式、检查表与工具类**，不承担内容归属，因此不登记上表——审验时看到它们"未登记"不是遗漏：
 
-- `zion-script`：`06-shotlist-format`、`08-continuity-and-report`、`17-script-page-and-format`
-- `zion-assets`：`asset-output-schema`、`character-extraction-rules`、`json-schema`、`reference-sheet-templates`
+- `zion-script`：`17-script-page-and-format`
+- `zion-assets`：`asset-output-schema`、`character-extraction-rules`、`character-output-schema`、`reference-sheet-templates`
 - `zion-storyboard`：`17-stage5-checklist`、`output-schema`、`script-fidelity-gates`、`seedance-prompt-renderer`
-- `zion-qa`：无（五档中四档是判据档，已登记；`qa-change-reverification` 亦已登记）
+- `zion-qa`：无，六档均已登记
 
 已删除且不再恢复：`zion-script/references/05-scene-and-color-bible.md`、`07-prompt-spec.md`。

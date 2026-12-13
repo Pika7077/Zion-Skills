@@ -44,7 +44,7 @@ description: 从剧本、文档、视频或粗分镜中提取并制作人物、�
 6. 视觉风格、画幅/版式、所需角度和不可修改项。
 7. 需要图像提示词时的目标模型、版本/入口和已有参考图。
 
-关键选择无法从上下文判断时给简短选项与建议，等待该项答复，同时推进无依赖工作；已有授权无需特定口令重申。纯提取和登记不询问图像模型。需要图像提示词时，从 [图像引擎](references/18-image-engines.md) 读取并记录当前默认选择；默认采用不等于已生成或已验证。
+关键选择无法从上下文判断时给简短选项与建议，等待该项答复，同时推进无依赖工作；已有授权无需特定口令重申。纯提取和登记不询问图像模型。需要图像提示词时优先执行用户指定的模型和版本，其次沿用已确认的项目配置。两者都未指定时，从 [图像引擎](references/18-image-engines.md) 读取并记录默认选择。仅指定引擎时按表选择版本。入口可用性另行核验。
 
 ## 承接与让渡
 
@@ -106,13 +106,15 @@ description: 从剧本、文档、视频或粗分镜中提取并制作人物、�
 人物模式可处理 TXT、DOCX、PDF 或可解析视频。视频结论优先结合语音、关键帧和元数据；证据不可用时说明限制。
 
 ```text
-python scripts/parse_input.py <file>
+python scripts/parse_input.py <file> --structure
 python scripts/extract_characters.py <text-file> --source-type 剧本
-python scripts/parse_input.py <file> --output parsed.json
+python scripts/parse_input.py <file> --structure --output parsed.json
 python scripts/extract_characters.py parsed.json --source-type 剧本
 ```
 
 命令在本技能目录执行，或把脚本位置换成安装目录中的完整路径。人物提取器自动识别解析器的文本 JSON，只读取 `text` 并继承来源；也支持 `extract_characters.py -` 从标准输入接收正文或解析结果。视频元数据、空正文和解析警告不能当作已转写文本。输出始终使用与输入不同的新文件名。
+
+`--structure` 用于文本来源，返回场次、对白与行号。支持同行冒号对白和有场标、台词有句末标点的分行对白。零命中或格式混杂时回查原文。视频帧和音轨按任务隔离，从 `frames[].path`、`audio_extraction.audio_path` 取实际文件。
 
 批量任务逐文件保留来源，以 `extraction_id` 区分提取记录，合并前核对同名异人和异名同人；旧 `id` 只在单份结果内有效。脚本不登记稳定 `asset_id`，也不会自动完成关系推断、设计补全或视觉定稿。
 

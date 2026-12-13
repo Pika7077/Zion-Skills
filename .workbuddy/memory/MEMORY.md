@@ -50,7 +50,7 @@ lint 不查「八种／九种」「共 N 档」这类计数。已实证真 bug�
 
 七步缺一不可：
 
-1. `skill_lint.py --meta`（七项全空）+ 两组自动回归。
+1. `skill_lint.py --meta`（七项全空）+ AGENTS 列出的全部自动回归。
 2. **实测规模对照 CHANGELOG 规模表**：各技能 `references/*.md` 档数，与各 `tests/manual-regression.md` 的**最大编号与连续性**。
 3. **技能文件内不该有版本号**：grep `v[0-9]\.[0-9]` 全库技能目录。
 4. **SKILL.md 直链覆盖率**：逐技能算链接集合 vs 实际档集合。
@@ -82,7 +82,7 @@ lint 不查「八种／九种」「共 N 档」这类计数。已实证真 bug�
 
 ## 目录约定
 
-工作区为唯一源：`zion-script` / `zion-assets` / `zion-storyboard` / `zion-qa` + `Zion技能使用手册.md`。工具在 `.workbuddy/tools/`，归档在 `.workbuddy/archive/`，记忆在 `.workbuddy/memory/`。不提交 `__pycache__` 与 `.pyc`。
+工作区为唯一源：`zion-novel` / `zion-script` / `zion-assets` / `zion-storyboard` / `zion-qa` + `Zion技能使用手册.md`。工具在 `.workbuddy/tools/`，归档在 `.workbuddy/archive/`，记忆在 `.workbuddy/memory/`。不提交 `__pycache__` 与 `.pyc`。
 
 ## 本项目分镜交付规格（2026-10-10）
 

@@ -42,6 +42,25 @@ zion-qa              投喂前检查与生成后验收
 
 简单项目可以跳过粗分镜回路；只做文字剧本时不必进入资产或分镜阶段。
 
+### 多模型分镜
+
+可直接指定模型与入口。纯导演稿不需要目标模型。已有项目沿用原选择，换模型时重新核对时长、素材和引用。
+
+| 视频任务 | 使用说明 |
+|---|---|
+| 普通生成、时长和默认选择 | [模型目录与单次预算](zion-storyboard/references/10-engine-constraints.md) |
+| Wan3 / HappyWan | [通道、首尾帧、分类型参考和编辑](zion-storyboard/references/wan-adapter.md) |
+| MAGI-2 | [分镜时间线和入口限制](zion-storyboard/references/magi-adapter.md) |
+| MiniMax H3 | [三字段和六字段](zion-storyboard/references/16-minimax-h3-adapter.md) |
+
+图像选择见[图像引擎](zion-assets/references/18-image-engines.md)。`--list` 只列常用视频模型，`--model` 可用原项目 ID 查询具体版本及别名。技能交付提示词和结构化制作数据，不代替上传、生成请求或成品验收。
+
+```bash
+python -B zion-storyboard/scripts/video_models.py --list
+python -B zion-storyboard/scripts/video_models.py --model Wan3 --entry comfy-router
+python -B zion-storyboard/scripts/export_output.py input.json --validate --audit --format markdown --output output.md
+```
+
 ## 三、一键安装或更新
 
 ### 直接发给 Agent
@@ -131,7 +150,7 @@ python .workbuddy/tools/sync_skills.py --target codex --dry
 python .workbuddy/tools/sync_skills.py --target codex
 ```
 
-维护同步仅处理目标目录中已存在的技能。源入口或本地引用无效时会停止。同步后再次运行 `--dry`，应显示 `added=0 updated=0 removed=0`，并确认没有目标目录被跳过。首次安装、跨电脑安装和日常更新可将上面的一键指令发给 Agent。
+维护同步仅处理目标目录中已存在的技能。完整安装时加 `--dry --require-all` 检查五个入口，缺装会返回非零状态。宿主专用 `_user_meta.json` 不随源码分发。源入口或本地引用无效时会停止。同步后再次运行 `--dry`，应显示 `added=0 updated=0 removed=0`，并确认没有目标目录被跳过。首次安装、跨电脑安装和日常更新可将上面的一键指令发给 Agent。
 
 ## 四、目录与文档
 
@@ -142,7 +161,7 @@ python .workbuddy/tools/sync_skills.py --target codex
 | [Zion技能使用手册.md](Zion技能使用手册.md) | 调用示例、任务路由与交付说明 |
 | [AGENTS.md](AGENTS.md) | 维护流程、并发规则与提交条件的唯一来源 |
 | [CHANGELOG.md](CHANGELOG.md) | 当前版本、规模、验证状态与本轮变化 |
-| `.workbuddy/tools/` | lint、并发守卫、安装镜像；参数见各脚本 docstring |
+| `.workbuddy/tools/` | lint、并发守卫、安装镜像和模型清单。`python -B .workbuddy/tools/model_catalog.py` 检查三个技能的独立副本 |
 | `.workbuddy/memory/MEMORY.md` | 长期事实与已知限制 |
 | `.workbuddy/memory/style-single-source.md` | 内容归属地图 |
 | `.workbuddy/memory/material-intake.md` | 外部材料的吸收规则 |

@@ -30,14 +30,17 @@
 ```text
 1  python .workbuddy/tools/skill_guard.py status
 2  python .workbuddy/tools/skill_guard.py acquire <skill> --owner <codex|workbuddy> --session <本会话唯一ID> --intent "<要做什么>"
-3  python .workbuddy/tools/skill_guard.py snapshot --by <会话名>
+3  python .workbuddy/tools/skill_guard.py snapshot --by <会话名> --session <本会话唯一ID>
 4  …改文件…
 5  python .workbuddy/tools/skill_lint.py                      # 必须 0 问题
 6  python -B zion-assets/tests/test_extract_characters.py
    python -B zion-assets/tests/test_parse_input.py
    python -B zion-storyboard/tests/test_storyboard_audit.py
+   python -B zion-storyboard/tests/test_handoff.py
+   python -B zion-storyboard/tests/test_video_models.py
+   python -B .workbuddy/tools/model_catalog.py
    python -B .workbuddy/tools/tests/test_maintenance.py        # 必须全绿
-7  python .workbuddy/tools/skill_guard.py check                # 看这段时间有没有别人也在写
+7  python .workbuddy/tools/skill_guard.py check --session <同一会话ID> # 看这段时间有没有别人也在写
 8  python .workbuddy/tools/sync_skills.py --target <codex|workbuddy>
 9  更新 CHANGELOG.md 的版本号、条目与「当前规模」表
 10 python .workbuddy/tools/skill_guard.py release <skill> --owner <工具名> --session <同一会话ID>
@@ -77,6 +80,8 @@
 ## 维护契约
 
 - 本文件是流程唯一来源；`.workbuddy/memory/MEMORY.md` 只记长期约定与事实，内容归属登记在 `.workbuddy/memory/style-single-source.md`，材料吸收的判定规则在 `.workbuddy/memory/material-intake.md`，手册只做入口与使用说明，都不重复流程。
+- 快照和核对传同一会话 ID，省略时只兼容旧全局基线。新安装或缺装用安装器，完整性复核使用 `sync_skills.py --target codex --dry --require-all` 或对应宿主参数。
+- 模型清单源为 `.workbuddy/tools/model_catalog.json`。逐技能领租约后用 `python -B .workbuddy/tools/model_catalog.py --write <skill>` 刷新对应表和数据。涉及多技能时完成所有相关副本后统一检查一致性。独立安装所需的同源解析器同步修改时也逐个领还租约，在双份一致后做整体验收。
 - 改流程 → 改本文件。
 - 改风格与色彩的归属 → 改 `style-single-source.md`。
 - 改外部材料的归类与吸收规则 → 改 `material-intake.md`。

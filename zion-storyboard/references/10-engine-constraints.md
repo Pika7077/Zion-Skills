@@ -1,19 +1,41 @@
-# Seedance 2.5：已核验能力与制作适配
+# 视频模型选择与单次预算
 
-核验日期：2026-09-20。仅针对 Seedance 2.5；不沿用 2.0 的规格或其它平台封装语法。
+先查用户或项目已明确的入口，再查默认。常用表按模型系列列出。具体版本、别名和入口限额见[本地数据表](video-models.json)。对照公开资料的日期为 2026-12-13。表中上限用于规划普通单次生成。入口开放情况、实际素材与成品另验。
 
-## 官方依据
+<!-- model-catalog -->
+
+**视频默认 Seedance 2.5**。只用于未指定模型的任务。
+
+| 视频模型 | 普通单次时长 | 核对重点 |
+|---|---|---|
+| [Seedance 2.5](https://github.com/bytedance/deer-flow/blob/0a985246fed8c4e21f1d1b8fddf6124183b42b89/skills/public/video-generation/SKILL.md#L192-L202) | ≤30 秒 | 普通生成。延长另行规划，BytePlus Agent Plan 按整秒 4–30。 |
+| [Wan 3.0](https://github.com/AlibabaCloud-Official/Wan3.0/blob/4ff8ec7c43049d975f724feab26bdcbafb16d888/README.md) | ≤30 秒 | Comfy Router 图/视频/音频 10/5/5，视频、音频各合计 ≤15 秒，视频输入与输出合计 ≤30 秒。 |
+| [HappyWan](https://github.com/AlibabaCloud-Official/HappyWan/blob/main/README.md) | ≤45 秒 | Comfy Router 图/视频/音频 50/10/10，各类音视频分别合计 ≤45 秒，视频输入与输出合计 ≤90 秒。 |
+| [MAGI-2](https://github.com/SandAI-org/magi-skills/blob/b47bb56045b5883916eadb902b3f74066e563b4c/skills/magi2-prompt-guide-skill/SKILL.md) | 按入口 | 起止时码单独成行。按指定入口核算，入口不明时先用项目预算。 |
+| [MiniMax H3](https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/README.md#L71-L85) | 4–15 秒 | 按模式核对三或六字段。参考图/视频/音频 9/3/3，混合 ≤12。视频和音频各合计 ≤15 秒。 |
+
+<!-- /model-catalog -->
+
+- 纯导演稿省略生成参数。做视频稿时将目标和预算来源写入摘要，`meta.target_model` 保留具体版本或 ID。生成组不能超过项目预算及当前入口上限中的较短者。模型仅有上限也不代表所有更短时长都能提交。
+- 入口差异见 [Wan 3.0 与 HappyWan](wan-adapter.md)、[MAGI-2](magi-adapter.md)、[H3](16-minimax-h3-adapter.md)和 [Seedance 渲染器](seedance-prompt-renderer.md)。缺少入口上限时沿用已知项目预算做草案，不能从默认模型借用数值。多个入口切换时，重新核对附件映射与可执行条件。
+- 按[输出契约](output-schema.md)记录实际时长、模式和素材。时码是正向的真实镜头时间，自动时长选项不能代替计划秒数。
+
+## Seedance 2.5
+
+以下规则于 2026-09-20 核验，仅适用于 Seedance 2.5。
+
+### Seedance 官方依据
 
 - [Seed 官方模型页](https://seed.bytedance.com/zh/seedance2_5)：单段 30 秒，支持视频延长。
 - [Seed 官方发布说明](https://seed.bytedance.com/en/blog/one-take-creation-flexible-referencing-introducing-seedance-2-5)（2026-07-31）：参考输入可达 30 张图片、10 段视频、10 段音频；具备时间戳编辑与白模参考能力。
 
 这是模型级能力说明。具体入口的文件尺寸、参考片段时长、分辨率、最低输出时长、价格、API 字段和功能开放状态，本次未逐项核验，不填猜测值；确需设置时查当前入口。
 
-## 适用门槛
+### 适用门槛
 
-视频提示词未指定目标模型时，默认按 Seedance 2.5 执行本档，并把该默认值写入需求摘要与 `meta.target_model`。用户明确指定其它视频模型时使用其已核验规格；无本地适配档时核验实际入口。默认采用不等于用户逐项确认，也不得据此声称提示词已通过生成验证。
+仅在选定 Seedance 2.5 时使用以下规则。用户明确指定其它视频模型时使用其已核验规格；无本地适配档时核验实际入口。默认采用不等于用户逐项确认，也不得据此声称提示词已通过生成验证。
 
-## 本模型执行方案
+### Seedance 执行方案
 
 - `target_model` 记录为 Seedance 2.5；用户选择和默认采用都适用普通单次上限 30 秒。`generation_limit_seconds` 优先记录用户给定的更短预算，否则填 30 并说明默认来源。实际内容可以更短，按事件闭合与对白容量分组；不固定组内镜头数。
 - 超过 30 秒整片：优先按事件与可继承状态分组；也可提出视频延长方案。延长次数、实际可用入口和最终总时长以用户当前界面为准，不当成一次普通生成无限长。

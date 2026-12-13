@@ -9,10 +9,11 @@
    python .workbuddy/tools/skill_guard.py acquire <skill> --owner <工具名> --session <会话ID> --force
 
 2. 基线快照（snapshot/check）：动手前拍快照，交付前比对，发现别人在你作业期间改过哪些文件。
-   python .workbuddy/tools/skill_guard.py snapshot --by <会话名>
-   python .workbuddy/tools/skill_guard.py check
+   python .workbuddy/tools/skill_guard.py snapshot --by <会话名> --session <会话唯一ID>
+   python .workbuddy/tools/skill_guard.py check --session <同一会话ID>
 
-租约文件在 .workbuddy/locks/，基线在 .workbuddy/state/baseline.json。两者都不随技能分发。
+租约文件在 .workbuddy/locks/，基线在 .workbuddy/state/，均不随技能分发。
+省略 --session 时，snapshot 与 check 沿用共享的 baseline.json。
 每个会话使用独立 session；系统锁串行化租约更新，JSON 使用原子替换。
 """
 
@@ -229,15 +230,26 @@ def walk_skills():
     return out
 
 
+def baseline_path(session):
+    if session is None:
+        return os.path.join(STATE_DIR, "baseline.json")
+    if not session.strip():
+        raise ValueError("会话 ID 不能为空")
+    # Session IDs may include path separators or platform-specific characters.
+    token = hashlib.sha256(session.encode("utf-8")).hexdigest()
+    return os.path.join(STATE_DIR, "baseline-%s.json" % token)
+
+
 def cmd_snapshot(args):
+    path = baseline_path(getattr(args, "session", None))
     data = {"saved_at": now().isoformat(timespec="seconds"), "saved_by": args.by, "files": walk_skills()}
-    write_json(os.path.join(STATE_DIR, "baseline.json"), data)
+    write_json(path, data)
     print("基线已记录：%d 个文件（%s，by %s）" % (len(data["files"]), data["saved_at"], args.by))
     return 0
 
 
 def cmd_check(args):
-    base = read_json(os.path.join(STATE_DIR, "baseline.json"))
+    base = read_json(baseline_path(getattr(args, "session", None)))
     if not base:
         print("还没有基线；先跑 snapshot。")
         return 1
@@ -282,9 +294,12 @@ def main():
 
     p = sub.add_parser("snapshot")
     p.add_argument("--by", default="unknown")
+    p.add_argument("--session", help="按会话保存独立基线，省略时使用共享基线")
     p.set_defaults(func=cmd_snapshot)
 
-    sub.add_parser("check").set_defaults(func=cmd_check)
+    p = sub.add_parser("check")
+    p.add_argument("--session", help="只读取指定会话的基线，省略时使用共享基线")
+    p.set_defaults(func=cmd_check)
 
     args = ap.parse_args()
     try:

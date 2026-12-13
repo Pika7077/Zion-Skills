@@ -1,0 +1,231 @@
+{
+  "checked": "2026-12-13",
+  "default": "seedance",
+  "models": {
+    "seedance": {
+      "name": "Seedance 2.5",
+      "aliases": [
+        "即梦 Seedance 2.5",
+        "dreamina-seedance-2.5",
+        "dreamina-seedance-2.5-flash",
+        "doubao-seedance-2-5-260628",
+        "dreamina-seedance-2-5-260628"
+      ],
+      "renderer": "seedance",
+      "max_seconds": 30,
+      "limits": {
+        "reference_image": 30,
+        "reference_video": 10,
+        "reference_audio": 10
+      },
+      "entries": {
+        "byteplus-agentplan": {
+          "min_seconds": 4,
+          "integer": true
+        }
+      },
+      "note": "普通生成。延长另行规划，BytePlus Agent Plan 按整秒 4–30。",
+      "source": "https://github.com/bytedance/deer-flow/blob/0a985246fed8c4e21f1d1b8fddf6124183b42b89/skills/public/video-generation/SKILL.md#L192-L202"
+    },
+    "wan3": {
+      "name": "Wan 3.0",
+      "aliases": [
+        "Wan3",
+        "万相3",
+        "万相3.0",
+        "通义万相3",
+        "通义万相3.0",
+        "wan3.0-video",
+        "wan3.0-video-prime"
+      ],
+      "renderer": "wan",
+      "max_seconds": 30,
+      "max_media": 20,
+      "entries": {
+        "aideepsign": {
+          "min_seconds": 2,
+          "integer": true,
+          "ratios": [
+            "adaptive",
+            "16:9",
+            "4:3",
+            "1:1",
+            "3:4",
+            "9:16"
+          ],
+          "resolutions": [
+            "480p",
+            "720p",
+            "1080p"
+          ]
+        },
+        "vercel": {
+          "exclusive_frames": true
+        },
+        "comfy-router": {
+          "min_seconds": 2,
+          "integer": true,
+          "exclusive_frames": true,
+          "limits": {
+            "reference_image": 10,
+            "reference_video": 5,
+            "reference_audio": 5,
+            "file": 1,
+            "link": 1
+          },
+          "clip_total": 15,
+          "combined_seconds": 30,
+          "resolutions": [
+            "480p",
+            "720p",
+            "1080p"
+          ]
+        }
+      },
+      "note": "Comfy Router 图/视频/音频 10/5/5，视频、音频各合计 ≤15 秒，视频输入与输出合计 ≤30 秒。",
+      "source": "https://github.com/AlibabaCloud-Official/Wan3.0/blob/4ff8ec7c43049d975f724feab26bdcbafb16d888/README.md"
+    },
+    "happywan": {
+      "name": "HappyWan",
+      "aliases": [
+        "happywan-prime",
+        "happywan-prime-us"
+      ],
+      "renderer": "happywan",
+      "max_seconds": 45,
+      "max_media": 70,
+      "entries": {
+        "vercel": {
+          "min_seconds": 2,
+          "integer": true,
+          "exclusive_frames": true
+        },
+        "comfy-router": {
+          "min_seconds": 2,
+          "integer": true,
+          "exclusive_frames": true,
+          "limits": {
+            "reference_image": 50,
+            "reference_video": 10,
+            "reference_audio": 10
+          },
+          "clip_min": 2,
+          "clip_total": 45,
+          "combined_seconds": 90,
+          "resolutions": [
+            "480p",
+            "720p",
+            "1080p"
+          ]
+        }
+      },
+      "note": "Comfy Router 图/视频/音频 50/10/10，各类音视频分别合计 ≤45 秒，视频输入与输出合计 ≤90 秒。",
+      "source": "https://github.com/AlibabaCloud-Official/HappyWan/blob/main/README.md"
+    },
+    "magi2": {
+      "name": "MAGI-2",
+      "aliases": [
+        "MAGI2"
+      ],
+      "renderer": "magi",
+      "note": "起止时码单独成行。按指定入口核算，入口不明时先用项目预算。",
+      "source": "https://github.com/SandAI-org/magi-skills/blob/b47bb56045b5883916eadb902b3f74066e563b4c/skills/magi2-prompt-guide-skill/SKILL.md"
+    },
+    "magi2_sandbase": {
+      "name": "MAGI-2 (SandBase)",
+      "variant_of": "magi2",
+      "aliases": [
+        "sandai/magi-2"
+      ],
+      "renderer": "magi",
+      "entry": "sandbase",
+      "min_seconds": 4,
+      "max_seconds": 30,
+      "integer": true,
+      "exclusive_frames": true,
+      "limits": {
+        "reference_image": 10,
+        "reference_video": 5,
+        "reference_audio": 5
+      },
+      "clip_min": 2,
+      "clip_total": 30,
+      "first_required": true,
+      "prompt_chars": 15000,
+      "modes": [
+        "text",
+        "frames",
+        "reference"
+      ],
+      "note": "仅 SandBase /v1/run，整秒。首尾帧与参考组互斥，图/视频/音频 10/5/5，视频和音频各合计 ≤30 秒。",
+      "source": "https://github.com/sandbaseai/sandbase-docs/blob/d14b12145d0881f2a68197eb9448bd327b6b8f17/api-reference/magi-2.md#L55-L106",
+      "ratios": [
+        "21:9",
+        "16:9",
+        "4:3",
+        "1:1",
+        "3:4",
+        "9:16"
+      ],
+      "resolutions": [
+        "1080p"
+      ]
+    },
+    "magi2_preview": {
+      "name": "MAGI-2 Preview",
+      "variant_of": "magi2",
+      "aliases": [
+        "magi2-preview",
+        "sand-ai/MAGI-2-preview"
+      ],
+      "renderer": "magi",
+      "min_seconds": 10,
+      "max_seconds": 10,
+      "modes": [
+        "text",
+        "frames"
+      ],
+      "first_required": true,
+      "limits": {
+        "last_frame": 0
+      },
+      "note": "开源 Preview 仅文生或单张首帧。",
+      "source": "https://github.com/SandAI-org/MAGI-2-preview/blob/f68a0f9bbccbea56e0177a9bd912abc3b18ffe61/README.md#L22-L29"
+    },
+    "h3": {
+      "name": "MiniMax H3",
+      "aliases": [
+        "H3",
+        "海螺 H3",
+        "MiniMax-H3-Base"
+      ],
+      "renderer": "h3",
+      "min_seconds": 4,
+      "max_seconds": 15,
+      "max_media": 12,
+      "limits": {
+        "reference_image": 9,
+        "reference_video": 3,
+        "reference_audio": 3
+      },
+      "clip_min": 2,
+      "clip_total": 15,
+      "exclusive_frames": true,
+      "base_fields": [
+        "integrated_multimodal_description",
+        "overall_soundscape",
+        "non_diegetic_music"
+      ],
+      "ref_fields": [
+        "subject_definitions",
+        "summary",
+        "retention_analysis",
+        "detailed_description",
+        "overall_soundscape",
+        "non_diegetic_music"
+      ],
+      "note": "按模式核对三或六字段。参考图/视频/音频 9/3/3，混合 ≤12。视频和音频各合计 ≤15 秒。",
+      "source": "https://github.com/MiniMax-AI/MiniMax-H3/blob/199b7d0e1fd95e7b3eafa8c15eca692534142427/README.md#L71-L85"
+    }
+  }
+}
