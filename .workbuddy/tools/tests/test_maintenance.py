@@ -110,7 +110,7 @@ class SyncTests(Isolated):
         super().setUp()
         self.sync = load('sync_skills')
         self.source = self.base / 'source'
-        self.targets = {name: self.base / name for name in ('codex', 'workbuddy')}
+        self.targets = {name: self.base / name for name in ('codex', 'antigravity')}
         for skill in self.sync.SKILLS:
             src = self.source / skill
             src.mkdir(parents=True)
@@ -171,14 +171,14 @@ class SyncTests(Isolated):
         self.assertEqual(before, self.inventory(self.base))
 
     def test_require_all_checks_every_selected_target_before_writes(self):
-        missing = self.targets['workbuddy'] / self.sync.SKILLS[-1]
+        missing = self.targets['antigravity'] / self.sync.SKILLS[-1]
         missing.rename(self.base / 'uninstalled')
         before = self.inventory(self.base)
         self.assertNotEqual(self.run_sync('--require-all', '--dry'), 0)
         self.assertNotEqual(self.run_sync('--require-all'), 0)
         self.assertEqual(before, self.inventory(self.base))
         self.assertEqual(self.run_sync('--target', 'codex', '--require-all'), 0)
-        self.assertEqual(self.run_sync('--target', 'workbuddy'), 0)
+        self.assertEqual(self.run_sync('--target', 'antigravity'), 0)
         self.assertFalse(missing.exists())
 
     def test_require_all_rejects_partial_installation(self):
@@ -200,10 +200,10 @@ class SyncTests(Isolated):
         self.assertEqual(local.read_bytes(), b'local')
 
     def test_selected_target_mirrors_and_other_target_stays_unchanged(self):
-        other = self.inventory(self.targets['workbuddy'])
+        other = self.inventory(self.targets['antigravity'])
         self.assertEqual(self.run_sync('--target=codex'), 0)
         self.assertEqual(self.inventory(self.source), self.inventory(self.targets['codex']))
-        self.assertEqual(other, self.inventory(self.targets['workbuddy']))
+        self.assertEqual(other, self.inventory(self.targets['antigravity']))
 
     def test_missing_referenced_subtree_does_not_delete_installed_rules(self):
         skill = self.sync.SKILLS[-1]
@@ -241,6 +241,98 @@ class SyncTests(Isolated):
     def test_repository_sources_pass_preflight(self):
         self.sync.ROOT = str(TOOLS.parents[1])
         self.assertEqual(self.run_sync('--dry'), 0)
+
+
+class HostTargetTests(Isolated):
+    """Run the installed CLI paths without using the developer's home."""
+    def setUp(self):
+        super().setUp()
+        self.root = TOOLS.parents[1]
+        self.install = self.root / 'install.py'
+        self.sync = TOOLS / 'sync_skills.py'
+        self.codex = self.base / '.agents/skills'
+        self.ag = self.base / '.gemini/config/skills'
+        self.cli = self.base / '.gemini/antigravity-cli/skills'
+        self.old = self.base / '.workbuddy/skills'
+        self.names = sorted(p.parent.name for p in self.root.glob('zion-*/SKILL.md'))
+        self.env = dict(os.environ, HOME=str(self.base), USERPROFILE=str(self.base),
+                        CODEX_HOME=str(self.base / '.codex'), PYTHONUTF8='1')
+        self.old.mkdir(parents=True)
+        (self.old / 'zion-assets').mkdir()
+        (self.old / 'zion-assets/SKILL.md').write_bytes(b'previous host')
+
+    def invoke(self, script, *args, code=0):
+        result = subprocess.run([sys.executable, '-B', str(script), *args], cwd=self.base,
+                                env=self.env, capture_output=True, encoding='utf-8', timeout=30)
+        self.assertEqual(result.returncode, code, result.stdout + result.stderr)
+        return result.stdout
+
+    def test_antigravity_install_and_reinstall_only_touch_its_own_skills(self):
+        before = self.inventory(self.old)
+        out = self.invoke(self.install, '--target', 'antigravity')
+        self.assertEqual(out.count('Installed:'), len(self.names))
+        sync = load('sync_skills')
+        for name in self.names:
+            expected = {rel: Path(file).read_bytes()
+                        for rel, file in sync.walk(str(self.root / name)).items()}
+            self.assertEqual(self.inventory(self.ag / name), expected)
+        self.assertIn('up to date', self.invoke(self.install, '--target', 'antigravity'))
+        self.assertIn('added=0 updated=0 removed=0', self.invoke(
+            self.sync, '--target', 'antigravity', '--dry', '--require-all'))
+        self.assertFalse(self.cli.exists())
+        self.assertFalse(self.codex.exists())
+        self.assertEqual(before, self.inventory(self.old))
+
+    def test_old_target_is_rejected_without_writes(self):
+        before = self.inventory(self.base)
+        for script in (self.install, TOOLS / 'install_skills.py', self.sync):
+            self.invoke(script, '--target', 'workbuddy', code=2)
+        self.assertEqual(before, self.inventory(self.base))
+
+    def test_cli_is_opt_in_and_default_sync_ignores_previous_host(self):
+        before = self.inventory(self.old)
+        for target in ('codex', 'antigravity', 'antigravity-cli'):
+            self.invoke(self.install, '--target', target)
+        for folder in (self.cli, self.ag, self.codex):
+            (folder / 'zion-qa/SKILL.md').write_bytes(b'changed')
+        self.assertIn('updated=2', self.invoke(self.sync, '--require-all'))
+        self.assertEqual((self.cli / 'zion-qa/SKILL.md').read_bytes(), b'changed')
+        self.assertIn('updated=1', self.invoke(self.sync, '--target', 'antigravity-cli'))
+        for folder in (self.cli, self.ag, self.codex):
+            self.assertEqual((folder / 'zion-qa/SKILL.md').read_bytes(),
+                             (self.root / 'zion-qa/SKILL.md').read_bytes())
+        self.assertEqual(before, self.inventory(self.old))
+
+    def test_codex_legacy_migration_does_not_claim_antigravity(self):
+        self.invoke(self.install, '--target', 'antigravity')
+        before = self.inventory(self.ag)
+        self.env['CODEX_HOME'] = str(self.ag.parent)
+        old = self.base / '.codex/skills/zion-qa'
+        old.mkdir(parents=True)
+        (old / 'SKILL.md').write_bytes(b'codex legacy')
+        self.invoke(self.install, '--target', 'codex')
+        self.assertFalse(old.exists())
+        self.assertEqual(self.inventory(self.ag), before)
+        self.assertTrue((self.codex / 'zion-qa/SKILL.md').is_file())
+        old_inventory = self.inventory(self.old)
+        self.env['CODEX_HOME'] = str(self.old.parent)
+        self.invoke(self.install, '--target', 'codex')
+        self.assertEqual(old_inventory, self.inventory(self.old))
+
+    def test_linked_skill_stops_sync_before_writing_either_host(self):
+        self.invoke(self.install, '--target', 'codex')
+        self.ag.mkdir(parents=True)
+        linked = self.ag / self.names[-1]
+        try:
+            linked.symlink_to(self.codex / self.names[-1], target_is_directory=True)
+        except OSError as error:
+            self.skipTest(str(error))
+        (self.codex / self.names[0] / 'SKILL.md').write_bytes(b'keep local copy')
+        before = self.inventory(self.codex)
+        self.invoke(self.sync, code=1)
+        self.invoke(self.install, '--target', 'antigravity', code=1)
+        self.assertEqual(before, self.inventory(self.codex))
+        self.assertTrue(linked.is_symlink())
 
 
 class InstallTests(Isolated):
@@ -393,7 +485,7 @@ class GuardTests(Isolated):
     def test_wrong_session_or_owner_cannot_release(self):
         self.assertEqual(self.acquire(), 0)
         self.assertNotEqual(self.release('session-b'), 0)
-        self.assertNotEqual(self.release(owner='workbuddy'), 0)
+        self.assertNotEqual(self.release(owner='antigravity'), 0)
         self.assertIsNotNone(self.guard.read_lease(self.skill))
 
     def test_expired_lease_can_be_taken_over_and_records_sessions(self):

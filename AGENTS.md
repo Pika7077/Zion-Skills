@@ -1,6 +1,6 @@
-# 协作规程（codex + WorkBuddy 共用）
+# 协作规程（Codex + Antigravity 共用）
 
-本工作区由 codex 与 WorkBuddy 两个会话同时维护同一套技能。以下是**唯一流程来源**，两边都按它执行。
+本工作区由 Codex 与 Antigravity 两个会话同时维护同一套技能。以下是**唯一流程来源**，两边都按它执行。
 
 一句话：**同一个技能同时只让一个会话写；动手前领租约、拍基线，收工前校验、同步、还租约。**
 
@@ -9,7 +9,7 @@
 | 项 | 位置 |
 |---|---|
 | 技能源（唯一真相） | `zion-novel` / `zion-assets` / `zion-qa` / `zion-script` / `zion-storyboard` |
-| 维护工具 | `.workbuddy/tools/`：`skill_lint.py`、`skill_guard.py`、`sync_skills.py`、`install_skills.py` |
+| 维护工具 | 根目录 `install.py` 提供安装入口。`.workbuddy/tools/`：`skill_lint.py`、`skill_guard.py`、`sync_skills.py`、`install_skills.py` |
 | 归档 | `.workbuddy/archive/`；索引见该目录 `README.md`，按问题回溯 |
 | 手册 | `Zion技能使用手册.md` |
 | 版本与变更记录 | `CHANGELOG.md` |
@@ -29,7 +29,7 @@
 
 ```text
 1  python .workbuddy/tools/skill_guard.py status
-2  python .workbuddy/tools/skill_guard.py acquire <skill> --owner <codex|workbuddy> --session <本会话唯一ID> --intent "<要做什么>"
+2  python .workbuddy/tools/skill_guard.py acquire <skill> --owner <codex|antigravity> --session <本会话唯一ID> --intent "<要做什么>"
 3  python .workbuddy/tools/skill_guard.py snapshot --by <会话名> --session <本会话唯一ID>
 4  …改文件…
 5  python .workbuddy/tools/skill_lint.py                      # 必须 0 问题
@@ -41,7 +41,7 @@
    python -B .workbuddy/tools/model_catalog.py
    python -B .workbuddy/tools/tests/test_maintenance.py        # 必须全绿
 7  python .workbuddy/tools/skill_guard.py check --session <同一会话ID> # 看这段时间有没有别人也在写
-8  python .workbuddy/tools/sync_skills.py --target <codex|workbuddy>
+8  python .workbuddy/tools/sync_skills.py --target <codex|antigravity>
 9  更新 CHANGELOG.md 的版本号、条目与「当前规模」表
 10 python .workbuddy/tools/skill_guard.py release <skill> --owner <工具名> --session <同一会话ID>
 11 仅在用户要求提交或交付 PR 时：git add <本次文件> && git commit -m "<技能>: <改了什么>（vX.Y.Z）"
@@ -54,11 +54,11 @@
 ## 硬规则
 
 - **不写别人持有租约的技能**。确实需要抢占就 `--force`，并在当日日志记一笔。
-- 建议分工（非强制，只为少撞车）：codex 主写 `zion-novel`、`zion-script` 与 `zion-qa`，WorkBuddy 主写 `zion-assets` 与 `zion-storyboard`；跨到非主写技能时先看 `status`。
+- 建议分工（非强制，只为少撞车）：codex 主写 `zion-novel`、`zion-script` 与 `zion-qa`，Antigravity 主写 `zion-assets` 与 `zion-storyboard`；跨到非主写技能时先看 `status`。
 - 租约默认 180 分钟；过期视为失效，可被接管（会写进 `history`）。
 - `--owner` 是工具名，`--session` 是每个会话独立生成并在续租、释放时复用的 ID（可用 UUID）；不能让两个会话共用 ID。系统文件锁串行化租约的领取、续租与释放；`--force` 也不能绕过正在进行的更新。旧版无会话 ID 的租约不按工具名自动认领，需等待过期，或确认旧会话已结束后显式接管。损坏租约会阻止操作，先核对并修复，不当成空闲。
 - **跨技能改动逐个领租约**，不要一次领取全部；做完一个释放一个。
-- 工作区是唯一源，**安装目录只写不改**：codex → `~/.agents/skills`，WorkBuddy → `~/.workbuddy/skills`。用 `sync_skills.py --target` 只同步自己那份。
+- 工作区是唯一源，**安装目录只写不改**：codex → `~/.agents/skills`，Antigravity → `~/.gemini/config/skills`。用 `sync_skills.py --target` 只同步自己那份。使用独立目录的 CLI 另按 README 选用 `antigravity-cli`。
 - 删除文件先归档到 `.workbuddy/archive/`，再同步；不直接删安装目录里的文件。
 - 内容相同的文件只留一份；确为单独安装而有意双份的，登记到 `skill_lint.py` 的 `DECLARED_DUPES`。
 - 交叉引用只写技能名与档名，不写相对路径（`skill_lint.py` 的 CROSS 项会拦住）。
@@ -80,7 +80,7 @@
 ## 维护契约
 
 - 本文件是流程唯一来源；`.workbuddy/memory/MEMORY.md` 只记长期约定与事实，内容归属登记在 `.workbuddy/memory/style-single-source.md`，材料吸收的判定规则在 `.workbuddy/memory/material-intake.md`，手册只做入口与使用说明，都不重复流程。
-- 快照和核对传同一会话 ID，省略时只兼容旧全局基线。新安装或缺装用安装器，完整性复核使用 `sync_skills.py --target codex --dry --require-all` 或对应宿主参数。
+- 快照和核对传同一会话 ID，省略时只兼容旧全局基线。新安装或缺装用 `python -B install.py --target antigravity` 或对应宿主参数，完整性复核使用 `sync_skills.py --target codex --dry --require-all` 或对应宿主参数。
 - 模型清单源为 `.workbuddy/tools/model_catalog.json`。逐技能领租约后用 `python -B .workbuddy/tools/model_catalog.py --write <skill>` 刷新对应表和数据。涉及多技能时完成所有相关副本后统一检查一致性。独立安装所需的同源解析器同步修改时也逐个领还租约，在双份一致后做整体验收。
 - 改流程 → 改本文件。
 - 改风格与色彩的归属 → 改 `style-single-source.md`。

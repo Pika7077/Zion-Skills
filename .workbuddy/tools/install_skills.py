@@ -11,7 +11,8 @@ import sys
 import tempfile
 import time
 
-from sync_skills import SKILLS, USER_META, validate_source_files, walk
+from sync_skills import (SKILLS, TARGETS, USER_META, check_directory, target_paths,
+                         validate_source_files, walk)
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -64,14 +65,21 @@ def read_sources():
 
 def target_roots(target):
     home = Path.home()
-    if target == "workbuddy":
-        return (home / ".workbuddy" / "skills").resolve(), []
-    primary = (home / ".agents" / "skills").resolve()
+    paths = target_paths(home)
+    if target not in paths:
+        raise ValueError(f"Unknown target: {target}")
+    check_directory(paths[target])
+    primary = Path(paths[target]).resolve()
+    if target != "codex":
+        return primary, []
     legacy = {(home / ".codex" / "skills").resolve()}
     if os.environ.get("CODEX_HOME"):
         legacy.add((Path(os.environ["CODEX_HOME"]).expanduser() / "skills").resolve())
+    # A custom CODEX_HOME must never turn another host's skills into a migration source.
+    reserved = {Path(path).resolve() for path in paths.values()}
+    reserved.add((home / '.workbuddy' / 'skills').resolve())
     return primary, sorted(
-        root for root in legacy - {primary}
+        root for root in legacy - reserved
         if root.is_dir() and any(os.path.lexists(root / name) for name in SKILLS)
     )
 
@@ -175,7 +183,7 @@ def install(target):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--target", choices=("codex", "workbuddy"), default="codex")
+    parser.add_argument("--target", choices=sorted(TARGETS), default="codex")
     args = parser.parse_args()
     try:
         install(args.target)

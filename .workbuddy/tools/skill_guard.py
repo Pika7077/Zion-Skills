@@ -1,6 +1,6 @@
 """多会话并发守卫：技能写租约 + 基线快照。
 
-同一工作区可能被 codex 与 WorkBuddy 同时编辑，本工具提供两道防线：
+同一工作区可能被 Codex 与 Antigravity 同时编辑，本工具提供两道防线：
 
 1. 写租约（lock）：同一技能同一时刻只允许一个会话修改。
    python .workbuddy/tools/skill_guard.py status
@@ -278,7 +278,7 @@ def main():
 
     p = sub.add_parser("acquire")
     p.add_argument("skill", choices=SKILLS)
-    p.add_argument("--owner", required=True, help="工具名，如 codex / workbuddy")
+    p.add_argument("--owner", required=True, help="工具名，如 codex / antigravity")
     p.add_argument("--session", required=True, help="本会话唯一 ID；续租和释放时复用")
     p.add_argument("--intent", default="")
     p.add_argument("--ttl", type=int, default=DEFAULT_TTL, help="租约分钟数，默认 %d" % DEFAULT_TTL)
